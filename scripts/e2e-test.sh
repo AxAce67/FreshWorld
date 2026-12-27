@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the bot test (scripts/e2e/e2e.js) against real Paper servers.
-# Set CHUNKY_JAR and CHUNKYBORDER_JAR to test with those plugins; without them the server generates by itself.
+# Set CHUNKY_JAR, CHUNKYBORDER_JAR and PAPI_JAR to test with those plugins; without them the server generates by itself.
+# SCENARIOS="main" or "ahead" runs only one of the two parts.
 #
 #   ./gradlew build && scripts/e2e-test.sh 1.20.6 1.21.11 26.1.2
 #
@@ -56,7 +57,14 @@ bot_version() {
 
 overall=0
 for V in "$@"; do
+for SCENARIO in ${SCENARIOS:-main ahead}; do
+  # One folder for each part, so that both can run at the same time.
   DIR="$ROOT/run/e2e/$V"
+  if [ "$SCENARIO" != main ]; then
+    DIR="$DIR-$SCENARIO"
+    mkdir -p "$DIR"
+    [ -f "$DIR/paper.jar" ] || [ ! -f "$ROOT/run/e2e/$V/paper.jar" ] || cp "$ROOT/run/e2e/$V/paper.jar" "$DIR/"
+  fi
   rm -rf "$DIR"/world* "$DIR"/resource* "$DIR/taken" "$DIR/plugins" "$DIR/ops.json"
   mkdir -p "$DIR/plugins"
   if [ ! -f "$DIR/paper.jar" ]; then
@@ -66,17 +74,19 @@ for V in "$@"; do
   WITH=""
   if [ -f "${CHUNKY_JAR:-}" ]; then cp "$CHUNKY_JAR" "$DIR/plugins/"; WITH=chunky; fi
   if [ -f "${CHUNKYBORDER_JAR:-}" ]; then cp "$CHUNKYBORDER_JAR" "$DIR/plugins/"; WITH=chunkyborder; fi
+  if [ -f "${PAPI_JAR:-}" ]; then cp "$PAPI_JAR" "$DIR/plugins/"; fi
   echo "eula=true" >"$DIR/eula.txt"
   # The main world is flat and without mobs, so that nothing moves the bot there.
   printf 'online-mode=false\nserver-port=%s\nview-distance=3\nsimulation-distance=3\nspawn-protection=0\nallow-flight=true\nlevel-type=minecraft\\:flat\ngenerate-structures=false\nspawn-monsters=false\n' "${E2E_PORT:-25660}" \
     >"$DIR/server.properties"
-  echo "[$V]"
-  if node "$ROOT/scripts/e2e/e2e.js" "$DIR" "$JAVA" "$(bot_version "$V")" "$WITH" 2>"$DIR/errors.txt" | grep --line-buffered -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)' \
+  echo "[$V $SCENARIO]"
+  if node "$ROOT/scripts/e2e/e2e.js" "$DIR" "$JAVA" "$(bot_version "$V")" "$WITH" "$SCENARIO" 2>"$DIR/errors.txt" | grep --line-buffered -E '^(PASS|FAIL|ALL PASSED|[0-9]+ FAILED)' \
       | tee "$DIR/result.txt" | sed 's/^/  /' && grep -q 'ALL PASSED' "$DIR/result.txt"; then
-    echo "[$V] PASS"
+    echo "[$V $SCENARIO] PASS"
   else
-    echo "[$V] FAIL"
+    echo "[$V $SCENARIO] FAIL"
     overall=1
   fi
+done
 done
 exit $overall

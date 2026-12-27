@@ -61,6 +61,15 @@ class PluginConfigTest {
     }
 
     @Test
+    void worldsMadeAheadNeedTheirNamesAndTheTerrain() throws InvalidConfigurationException {
+        PluginConfig c = parse("worlds: {a: {prepare-ahead: 6h}, a_next: {dimensions: [normal]}, b: {prepare-ahead: 1d, pregenerate: false}}");
+        assertEquals(Set.of("a", "b"), c.sets().keySet());
+        assertEquals(6 * 3600, c.sets().get("a").prepareAhead());
+        assertEquals(0, c.sets().get("b").prepareAhead());
+        assertEquals(2, c.problems().size());
+    }
+
+    @Test
     void seedsMayBeNegative() throws InvalidConfigurationException {
         PluginConfig c = parse("worlds: {a: {seeds: [5, -7, x]}}");
         assertEquals(List.of(5L, -7L), c.sets().get("a").seeds());

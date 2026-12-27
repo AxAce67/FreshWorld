@@ -38,10 +38,13 @@
 ### 地形の生成と境界
 
 - [Chunky](https://modrinth.com/plugin/chunky) があれば Chunky で、なければサーバーだけで生成します
+- 次のワールドを、作り直しの前に裏で作っておけます。時刻になると入れ替えるので、待ち時間が短くなります（初期設定はオフ）
+- 空き容量が足りないときは、今のワールドを消さずに管理者へ知らせます
 - ワールドの端に境界を置きます。[ChunkyBorder](https://modrinth.com/plugin/chunkyborder) があれば、そちらを使います
 
 ### 知らせる、コマンドを実行する
 
+- [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi) があると、次の作り直しまでの時間をスコアボードなどに出せます
 - Discord に、予告、作り直しの開始、生成の進み具合、公開を知らせます
 - 作り直しの前、ワールドができたとき、公開したときに、好きなコマンドを実行できます
 

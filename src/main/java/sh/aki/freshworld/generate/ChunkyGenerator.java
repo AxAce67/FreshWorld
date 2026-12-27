@@ -52,7 +52,7 @@ public final class ChunkyGenerator implements Generator {
     }
 
     @Override
-    public void start(World w, int radius, boolean fresh, DoubleConsumer progress, Runnable done) {
+    public void start(World w, int radius, boolean fresh, boolean gentle, DoubleConsumer progress, Runnable done) {
         this.world = w.getName();
         this.key = w.getKey().toString();
         this.progress = progress;
@@ -69,8 +69,12 @@ public final class ChunkyGenerator implements Generator {
 
     @Override
     public void stop(boolean forget) {
-        if (world != null && forget) {
-            chunky.cancelTask(world);
+        if (world != null) {
+            if (forget) {
+                chunky.cancelTask(world);
+            } else {
+                chunky.pauseTask(world);
+            }
         }
         world = null;
     }

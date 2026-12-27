@@ -91,8 +91,9 @@ public final class Worlds {
         }
     }
 
-    public static void restoreSettings(Path folder, Path keep, String key) throws IOException {
-        Path from = keep.resolve(folder.getFileName() + ".yml");
+    /** @param of the name of the world whose settings were kept */
+    public static void restoreSettings(Path folder, String of, Path keep, String key) throws IOException {
+        Path from = keep.resolve(of + ".yml");
         if (Files.isRegularFile(from)) {
             WorldFiles.mark(folder, key);
             Files.write(folder.resolve(PAPER), Files.readAllBytes(from));

@@ -21,10 +21,11 @@ public record PluginConfig(String language, ZoneId zone, Map<String, WorldSet> s
     /**
      * Worlds that belong together and are reset at the same time.
      *
-     * @param name what players read, the id if there is none
+     * @param name         what players read, the id if there is none
+     * @param prepareAhead how many seconds before a reset the next worlds are begun, or 0 to make them only then
      */
     public record WorldSet(String id, String name, Schedule schedule, String scheduleText,
-                           Map<Dim, Integer> radius, List<Long> seeds, boolean pregenerate, boolean border) {
+                           Map<Dim, Integer> radius, List<Long> seeds, boolean pregenerate, boolean border, long prepareAhead) {
     }
 
     /**
@@ -86,10 +87,13 @@ public record PluginConfig(String language, ZoneId zone, Map<String, WorldSet> s
         Map<String, String> owner = new LinkedHashMap<>();
         for (WorldSet s : List.copyOf(sets.values())) {
             for (Dim d : s.radius().keySet()) {
-                String other = owner.putIfAbsent(d.worldName(s.id()), s.id());
-                if (other != null) {
-                    problems.add("worlds." + s.id() + ": left out, " + other + " already has the world " + d.worldName(s.id()));
-                    sets.remove(s.id());
+                for (String world : s.prepareAhead() == 0 ? List.of(d.worldName(s.id()))
+                        : List.of(d.worldName(s.id()), d.worldName(s.id() + "_next"))) {
+                    String other = owner.putIfAbsent(world, s.id());
+                    if (other != null) {
+                        problems.add("worlds." + s.id() + ": left out, " + other + " already has the world " + world);
+                        sets.remove(s.id());
+                    }
                 }
             }
         }
@@ -139,10 +143,24 @@ public record PluginConfig(String language, ZoneId zone, Map<String, WorldSet> s
                 problems.add(at + "seeds: not a whole number: " + raw);
             }
         }
+        boolean pregenerate = s.getBoolean("pregenerate", true);
+        long ahead = 0;
+        String aheadText = s.getString("prepare-ahead", "").trim();
+        if (!aheadText.isEmpty()) {
+            try {
+                ahead = Durations.parse(aheadText);
+            } catch (IllegalArgumentException e) {
+                problems.add(at + "prepare-ahead: off, " + e.getMessage());
+            }
+            if (ahead > 0 && !pregenerate) {
+                problems.add(at + "prepare-ahead: off, it needs pregenerate: true");
+                ahead = 0;
+            }
+        }
         String name = s.getString("name", "").trim();
         return new WorldSet(id, name.isEmpty() ? id : name, schedule, text,
                 Collections.unmodifiableMap(radius), List.copyOf(seeds),
-                s.getBoolean("pregenerate", true), s.getBoolean("border", true));
+                pregenerate, s.getBoolean("border", true), ahead);
     }
 
     private static int radius(ConfigurationSection s, String at, String key, int fallback, List<String> problems) {

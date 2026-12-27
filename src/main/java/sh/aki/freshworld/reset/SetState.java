@@ -10,10 +10,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.EnumMap;
-import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 
 /** Where a set of worlds stands. It is on disk before each step, so that a restart goes on from there. */
@@ -25,6 +23,8 @@ public final class SetState {
         OPEN,
         /** The players leave and the worlds are deleted. */
         CLEARING,
+        /** The next worlds, made ahead, get the names of the deleted ones. */
+        SWAPPING,
         CREATING,
         GENERATING
     }
@@ -35,20 +35,18 @@ public final class SetState {
     public Phase phase = Phase.NEW;
     /** How many times the worlds have been made. */
     public int season;
-    public long seed;
     /** Milliseconds, or 0 for no reset planned. */
     public long next;
     /** The schedule {@link #next} came from. */
     public String schedule = "";
-    /** Which worlds there are; the config may ask for others the next time. */
-    public final Set<Dim> dims = EnumSet.noneOf(Dim.class);
-    /** How far those worlds go; the config may have other numbers by now. */
-    public final Map<Dim, Integer> radius = new EnumMap<>(Dim.class);
+    /** The worlds players know. Without any before they are made for the first time. */
+    public Batch now;
+    /** The next worlds, made while players are still in the ones of now, or null. */
+    public Batch ahead;
+    /** The next worlds are done; they are not loaded any more. */
+    public boolean aheadReady;
     /** Whether ChunkyBorder was told of their borders. It keeps them when a world is deleted. */
     public boolean chunkyBorder;
-    public final Set<Dim> generated = EnumSet.noneOf(Dim.class);
-    /** How far the server's own generation got in the world it is at; 0 when it has not begun. */
-    public long chunks;
     /** The message on Discord about the reset under way: its id once Discord has answered, and what it is about. */
     public String message;
     public String messageKey;
@@ -57,6 +55,7 @@ public final class SetState {
 
     public SetState(String id) {
         this.id = id;
+        this.now = new Batch(id, 0, Map.of());
     }
 
     public static SetState load(String id, Path file) throws IOException {
@@ -74,19 +73,18 @@ public final class SetState {
             throw new IOException("damaged: " + file, e);
         }
         s.season = y.getInt("season");
-        s.seed = y.getLong("seed");
         s.next = y.getLong("next");
         s.schedule = y.getString("schedule", "");
-        s.chunks = y.getLong("chunks");
-        y.getStringList("worlds").forEach(d -> Dim.parse(d).ifPresent(s.dims::add));
-        y.getStringList("generated").forEach(d -> Dim.parse(d).ifPresent(s.generated::add));
+        s.now = Batch.read(id, y);
+        ConfigurationSection next = y.getConfigurationSection("ahead");
+        if (next != null) {
+            s.ahead = Batch.read(Ahead.name(id), next);
+            s.aheadReady = next.getBoolean("ready");
+        }
         s.chunkyBorder = y.getBoolean("chunky-border");
         s.message = y.getString("message");
         s.messageKey = y.getString("message-key");
         for (Dim d : Dim.values()) {
-            if (y.isInt("radius/" + d.name())) {
-                s.radius.put(d, y.getInt("radius/" + d.name()));
-            }
             ConfigurationSection rules = y.getConfigurationSection("rules/" + d.name());
             if (rules != null) {
                 Map<String, String> m = new LinkedHashMap<>();
@@ -103,13 +101,14 @@ public final class SetState {
         y.set("key", key);
         y.set("phase", phase.name());
         y.set("season", season);
-        y.set("seed", seed);
         y.set("next", next);
         y.set("schedule", schedule);
-        y.set("chunks", chunks);
-        y.set("worlds", dims.stream().map(Enum::name).toList());
-        y.set("generated", generated.stream().map(Enum::name).toList());
-        radius.forEach((d, blocks) -> y.set("radius/" + d.name(), blocks));
+        now.write(y);
+        if (ahead != null) {
+            ConfigurationSection next = y.createSection("ahead");
+            ahead.write(next);
+            next.set("ready", aheadReady);
+        }
         y.set("chunky-border", chunkyBorder);
         y.set("message", message);
         y.set("message-key", messageKey);

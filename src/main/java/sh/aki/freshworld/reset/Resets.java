@@ -2,15 +2,14 @@ package sh.aki.freshworld.reset;
 
 import org.bukkit.Bukkit;
 import org.bukkit.World;
-import org.bukkit.entity.Player;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.config.PluginConfig;
 import sh.aki.freshworld.config.PluginConfig.With;
 import sh.aki.freshworld.config.PluginConfig.WorldSet;
 import sh.aki.freshworld.generate.Borders;
-import sh.aki.freshworld.play.Landing;
 import sh.aki.freshworld.reset.SetState.Phase;
 import sh.aki.freshworld.world.Dim;
+import sh.aki.freshworld.world.Space;
 import sh.aki.freshworld.world.WorldFiles;
 import sh.aki.freshworld.world.Worlds;
 
@@ -22,7 +21,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Takes each set of worlds through its steps: warn, empty, delete, make, generate, open. Every step is on disk before it
@@ -37,11 +35,17 @@ public final class Resets {
     private final Path dir;
     private final Map<String, Running> sets = new LinkedHashMap<>();
     private final Generation generation;
+    private final Ahead ahead;
+    private final Steps steps;
 
     public Resets(FreshWorldPlugin plugin) {
         this.plugin = plugin;
         this.dir = plugin.getDataFolder().toPath().resolve("data");
+        // Paper's settings for single worlds, from one world to the next.
+        Path worldSettings = dir.resolve("world-settings");
         this.generation = new Generation(plugin, this::save);
+        this.ahead = new Ahead(plugin, worldSettings, generation, this::save);
+        this.steps = new Steps(plugin, worldSettings, ahead, this::save, this::open, this::failed);
     }
 
     public Collection<Running> all() {
@@ -55,8 +59,13 @@ public final class Resets {
     /** The set a world belongs to. */
     public Optional<Running> of(World w) {
         return sets.values().stream()
-                .filter(r -> r.state.dims.stream().anyMatch(d -> d.worldName(r.state.id).equals(w.getName())))
+                .filter(r -> r.state.now.dims().stream().anyMatch(d -> d.worldName(r.state.id).equals(w.getName())))
                 .findFirst();
+    }
+
+    /** Whether it is made ahead, for the next reset. */
+    public boolean isAhead(World w) {
+        return sets.values().stream().anyMatch(r -> r.state.ahead != null && r.state.ahead.worlds().contains(w));
     }
 
     /** Takes over the sets of the config, at the start and after a reload. */
@@ -96,21 +105,21 @@ public final class Resets {
 
     /** The files of 0.1.0 say nothing about the borders. What the config has is most likely what the worlds have. */
     private void addMissing(Running r) {
-        SetState s = r.state;
-        if (s.season > 0 && s.radius.isEmpty()) {
-            s.dims.forEach(d -> s.radius.put(d, r.set.radius().getOrDefault(d, 64)));
-            s.chunkyBorder = r.set.border() && Borders.byChunky(plugin.settings().borderWith());
+        Map<Dim, Integer> radius = r.state.now.radius;
+        if (radius.containsValue(0)) {
+            radius.replaceAll((d, blocks) -> r.set.radius().getOrDefault(d, 64));
+            r.state.chunkyBorder = r.set.border() && Borders.byChunky(plugin.settings().borderWith());
         }
     }
 
     private void load(Running r) {
-        for (Dim d : List.copyOf(r.state.dims)) {
+        for (Dim d : r.state.now.dims()) {
             String name = d.worldName(r.state.id);
             try {
                 if (!WorldFiles.marked(Worlds.folder(name), r.state.key)) {
                     throw new IOException("its folder is missing or was not made by FreshWorld");
                 }
-                Worlds.open(name, d, r.state.seed, r.state.key);
+                Worlds.open(name, d, r.state.now.seed, r.state.key);
             } catch (IOException | RuntimeException e) {
                 r.problem = name + ": " + e.getMessage();
                 plugin.getLogger().severe("Could not load the world " + name + ": " + e.getMessage());
@@ -121,6 +130,10 @@ public final class Resets {
     /** Called every second. */
     public void tick() {
         long now = System.currentTimeMillis();
+        boolean waiting = sets.values().stream().anyMatch(r -> r.state.phase != Phase.NEW && !r.open());
+        if (waiting) {
+            generation.pauseAhead();
+        }
         for (Running r : List.copyOf(sets.values())) {
             if (r.busy || now < r.retryAt) {
                 continue;
@@ -129,9 +142,15 @@ public final class Resets {
                 switch (r.state.phase) {
                     case NEW -> {
                     }
-                    case OPEN -> waitForNext(r, now);
-                    case CLEARING -> clear(r);
-                    case CREATING -> create(r);
+                    case OPEN -> {
+                        waitForNext(r, now);
+                        if (r.open() && !waiting) {
+                            ahead.step(r, now);
+                        }
+                    }
+                    case CLEARING -> steps.clear(r);
+                    case SWAPPING -> steps.swap(r);
+                    case CREATING -> steps.create(r);
                     case GENERATING -> generate(r);
                 }
             } catch (IOException | RuntimeException e) {
@@ -146,7 +165,10 @@ public final class Resets {
         }
         long left = r.state.next - now;
         if (left <= 0) {
-            begin(r);
+            if (begin(r) != null && !r.problem.equals(r.told)) {
+                r.told = r.problem;
+                plugin.announcer().failed(r, r.problem);
+            }
             return;
         }
         long due = Long.MAX_VALUE;
@@ -177,12 +199,12 @@ public final class Resets {
 
     /** Starts a reset, or makes the worlds for the first time. @return why not, as a message key, or null */
     public String begin(Running r) throws IOException {
-        if (r.state.phase == Phase.CLEARING || r.state.phase == Phase.CREATING) {
+        if (r.busy || r.state.phase != Phase.NEW && !r.open() && r.state.phase != Phase.GENERATING) {
             return "reset.running";
         }
         for (Dim d : r.set.radius().keySet()) {
             String name = d.worldName(r.state.id);
-            if (Worlds.taken(name, r.state.key) || (Bukkit.getWorld(name) != null && !r.state.dims.contains(d))) {
+            if (Worlds.taken(name, r.state.key) || (Bukkit.getWorld(name) != null && !r.state.now.dims().contains(d))) {
                 r.retryAt = System.currentTimeMillis() + 600_000;
                 r.problem = name;
                 plugin.getLogger().severe("There is already a world " + name + " that FreshWorld did not make. Nothing was "
@@ -190,9 +212,21 @@ public final class Resets {
                 return "reset.taken";
             }
         }
+        boolean swap = Ahead.usable(r);
+        if (!swap && r.set.pregenerate() && !enoughSpace(r)) {
+            r.retryAt = System.currentTimeMillis() + 600_000;
+            r.problem = "not enough space on the disk, it takes about " + Space.text(r.needed) + " and there are "
+                    + Space.text(r.free);
+            plugin.getLogger().severe("The reset of " + r.state.id + " does not begin: " + r.problem + ". Nothing was deleted.");
+            return "reset.no-space";
+        }
         generation.stop(r, true);
+        if (!swap) {
+            r.state.ahead = null;
+            r.state.aheadReady = false;
+        }
         boolean first = r.state.phase == Phase.NEW;
-        for (Dim d : r.state.dims) {
+        for (Dim d : r.state.now.dims()) {
             World w = r.world(d);
             if (w != null) {
                 r.state.rules.put(d, Worlds.rules(w));
@@ -203,117 +237,23 @@ public final class Resets {
         r.failures = 0;
         r.retryAt = 0;
         r.problem = null;
+        r.told = null;
         r.state.save(file(r.state.id));
         plugin.announcer().closing(r, first);
         StepCommands.run(plugin, r.state, plugin.settings().commands().closing());
         return null;
     }
 
-    private void clear(Running r) throws IOException {
-        List<World> worlds = r.worlds();
-        for (World w : worlds) {
-            for (Player p : List.copyOf(w.getPlayers())) {
-                plugin.gate().sendAway(p);
-            }
-        }
-        if (worlds.stream().anyMatch(w -> !w.getPlayers().isEmpty())) {
-            throw new IOException("there are still players in the worlds");
-        }
-        Path keep = dir.resolve("world-settings");
-        for (World w : worlds) {
-            if (r.state.chunkyBorder) {
-                Borders.removeFromChunky(w);
-            }
-            Worlds.keepSettings(w.getWorldFolder().toPath(), keep);
-            if (!Bukkit.unloadWorld(w, false)) {
-                throw new IOException("the server did not unload " + w.getName());
-            }
-        }
-        List<Path> folders = r.state.dims.stream().map(d -> Worlds.folder(d.worldName(r.state.id))).toList();
-        List<Path> inUse = Worlds.loadedFolders();
-        String key = r.state.key;
-        r.busy = true;
-        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
-            IOException problem = null;
-            try {
-                for (Path f : folders) {
-                    WorldFiles.delete(f, key, inUse);
-                }
-            } catch (IOException e) {
-                problem = e;
-            }
-            IOException result = problem;
-            if (plugin.isEnabled()) {
-                Bukkit.getScheduler().runTask(plugin, () -> cleared(r, result));
-            }
-        });
-    }
-
-    private void cleared(Running r, IOException problem) {
-        r.busy = false;
-        if (problem != null) {
-            failed(r, problem);
-            return;
-        }
-        SetState s = r.state;
-        List<Long> seeds = r.set.seeds();
-        s.seed = seeds.isEmpty() ? ThreadLocalRandom.current().nextLong() : seeds.get(s.season % seeds.size());
-        s.season++;
-        s.dims.clear();
-        s.dims.addAll(r.set.radius().keySet());
-        s.radius.clear();
-        s.radius.putAll(r.set.radius());
-        s.chunkyBorder = false;
-        s.generated.clear();
-        s.chunks = 0;
-        s.phase = Phase.CREATING;
-        r.failures = 0;
-        save(r);
-    }
-
-    /** One world each time it is called, to spread the work. */
-    private void create(Running r) throws IOException {
-        SetState s = r.state;
-        for (Dim d : s.dims) {
-            String name = d.worldName(s.id);
-            if (Bukkit.getWorld(name) != null) {
-                continue;
-            }
-            if (Worlds.taken(name, s.key)) {
-                throw new IOException("there is already another world " + name);
-            }
-            Worlds.restoreSettings(Worlds.folder(name), dir.resolve("world-settings"), s.key);
-            World w = Worlds.open(name, d, s.seed, s.key);
-            Map<String, String> rules = s.rules.get(d);
-            Worlds.applyRules(w, rules != null ? rules : Worlds.rules(Bukkit.getWorlds().getFirst()));
-            if (r.set.border()) {
-                With with = plugin.settings().borderWith();
-                s.chunkyBorder |= Borders.byChunky(with);
-                save(r);
-                Borders.set(w, s.radius.get(d), with);
-            }
-            return;
-        }
-        r.busy = true;
-        Landing.spawn(r.main(), s.radius.get(s.dims.iterator().next())).whenComplete((at, e) -> {
-            r.busy = false;
-            if (e != null) {
-                failed(r, new IOException("no place to arrive at: " + e));
-                return;
-            }
-            at.getWorld().setSpawnLocation(at);
-            StepCommands.run(plugin, r.state, plugin.settings().commands().created());
-            if (r.set.pregenerate()) {
-                s.phase = Phase.GENERATING;
-                save(r);
-            } else {
-                open(r);
-            }
-        });
+    /** With what the deleted worlds make free. */
+    private static boolean enoughSpace(Running r) throws IOException {
+        r.needed = Space.needed(r.set.radius());
+        r.free = Space.free(Bukkit.getWorldContainer().toPath()) + Space.size(r.state.now.folders())
+                + Space.size(Ahead.folders(r.state));
+        return r.free >= r.needed;
     }
 
     private void generate(Running r) throws IOException {
-        if (generation.idle() && !generation.next(r)) {
+        if (generation.idle() && !generation.next(r, r.state.now)) {
             open(r);
         }
     }

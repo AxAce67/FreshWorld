@@ -24,6 +24,7 @@ Makes resource worlds (overworld, Nether and End), and deletes and makes them ag
 - Reset every week, every few days, every few hours or every month. Leave out the next reset, or reset right now
 - Players are warned in the chat before a reset. When the time comes, those inside go back to where they came from, and then the worlds are deleted
 - Nobody gets in until all of the terrain is generated. [Chunky](https://modrinth.com/plugin/chunky) does it if it is there, otherwise the server itself
+- The next worlds can be made in the background before a reset. When the time comes they are swapped in, so that the wait is short (off by default)
 - A border at the edge of each world, from [ChunkyBorder](https://modrinth.com/plugin/chunkyborder) if it is there
 - Discord hears of the warnings, the start of a reset, how far the generation is, and the opening
 - Run commands of your own before a reset, when the worlds are there, and when they open
@@ -80,6 +81,7 @@ These are in `plugins/FreshWorld/config.yml`, with comments.
 | `worlds.<name>.dimensions` | all three | Which of `normal`, `nether` and `the_end` to make |
 | `worlds.<name>.radius` | `2000` | Blocks from the middle to the edge. `nether-radius` for the Nether, `end-radius` for the End |
 | `worlds.<name>.pregenerate` | `true` | Generate all of the terrain before opening |
+| `worlds.<name>.prepare-ahead` | none | How long before a reset the next worlds are begun, such as `6h` or `1d` (see below) |
 | `worlds.<name>.border` | `true` | Put a border at the edge |
 | `worlds.<name>.seeds` | none | Seeds to use in turn. Empty: another one every time |
 | `entry.mode` | `command` | Players go with `/resource` (`command`), or everyone who joins goes there (`join`) |
@@ -108,6 +110,18 @@ These are in `plugins/FreshWorld/config.yml`, with comments.
 
 If the time comes while the server is off, the reset happens at the next start.
 
+### Making the next worlds ahead
+
+With `prepare-ahead: 6h`, the next worlds are begun 6 hours before the reset under another name (`resource_next` and so on). Players can still use the worlds of now. When the time comes, those are deleted and the ones made ahead take their place.
+
+- Until the reset, the worlds take about twice the space
+- They are generated while people play, so the server has more to do. Without Chunky it goes slowly while anyone is online
+- What is not done in time is generated after the swap, before the worlds open
+
+### Space on the disk
+
+Before worlds are made, the free space on the disk is compared with roughly what generating them takes. If there is not enough, the worlds of now are not deleted, and the admins and Discord are told.
+
 ### In your commands
 
 `{world}`, `{nether}` and `{end}` become the names of the worlds, `{set}` the name in the config, `{season}` how many times it has been made, and `{seed}` the seed.
@@ -119,6 +133,22 @@ commands:
 ```
 
 To change messages, create `plugins/FreshWorld/lang/messages_en.properties` with only the ones you want to change.
+
+### On scoreboards and the like
+
+With [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi), other plugins can show these.
+
+| Placeholder | What it is |
+|---|---|
+| `%freshworld_left%` | The time until the next reset, such as `2 days 3 hours` |
+| `%freshworld_seconds%` | The same in seconds, `-1` if none is planned |
+| `%freshworld_next%` | The date and time of the next reset |
+| `%freshworld_state%` | open, being made new, or not made yet |
+| `%freshworld_percent%` | How far the generation is; `100` while open |
+| `%freshworld_season%` | How many times the worlds have been made |
+| `%freshworld_name%` | The name that players read |
+
+They are about the first worlds in the config. For others, put their name behind, as in `%freshworld_left_mining%`.
 
 ## How other worlds are kept safe
 
@@ -144,7 +174,7 @@ Every change to the code is tried on real servers with a bot: making and resetti
 scripts/e2e-test.sh 1.21.1 1.21.11  # tests on real servers with a bot (needs Node.js)
 ```
 
-Set `CHUNKY_JAR=/path/to/Chunky.jar` and `CHUNKYBORDER_JAR` to test with those plugins too.
+Set `CHUNKY_JAR=/path/to/Chunky.jar`, `CHUNKYBORDER_JAR` and `PAPI_JAR` to test with those plugins too.
 
 ## License
 

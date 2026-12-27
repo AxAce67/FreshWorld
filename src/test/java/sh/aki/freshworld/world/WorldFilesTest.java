@@ -62,6 +62,18 @@ class WorldFilesTest {
     }
 
     @Test
+    void onlyItsOwnWorldsGetAnotherName() throws IOException {
+        Path f = made("resource_next", "k");
+        Path to = dir.resolve("resource");
+        assertThrows(IOException.class, () -> WorldFiles.rename(f, world, "k"));
+        assertThrows(IOException.class, () -> WorldFiles.rename(world, to, "k"));
+        WorldFiles.rename(f, to, "k");
+        assertTrue(WorldFiles.marked(to, "k") && Files.exists(to.resolve("region/r.0.0.mca")) && !Files.exists(f));
+        WorldFiles.rename(f, to, "k"); // a second time after a crash
+        assertEquals("homes", Files.readString(world.resolve("region/r.0.0.mca")));
+    }
+
+    @Test
     void aLoadedWorldStays() throws IOException {
         Path f = made("resource", "k");
         Path inside = Files.createDirectories(f.resolve("inner"));

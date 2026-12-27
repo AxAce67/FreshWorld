@@ -6,16 +6,12 @@ import sh.aki.freshworld.config.PluginConfig.WorldSet;
 import sh.aki.freshworld.reset.SetState.Phase;
 import sh.aki.freshworld.world.Dim;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /** A set with what is known about it only while the server runs. */
 public final class Running {
     WorldSet set;
     final SetState state;
-    double percent;
-    Dim generating;
     /** The last warning given, in seconds before the reset. */
     long warned = Long.MAX_VALUE;
     /** Something runs that calls back when it is done. */
@@ -23,6 +19,12 @@ public final class Running {
     int failures;
     long retryAt;
     String problem;
+    /** What the admins were told of a reset that could not begin. */
+    String told;
+    /** Bytes that a reset would need and that there are, when it is not enough. */
+    long needed;
+    long free;
+    long aheadRetryAt;
 
     Running(WorldSet set, SetState state) {
         this.set = set;
@@ -41,38 +43,34 @@ public final class Running {
         return state.phase == Phase.OPEN;
     }
 
-    /** Of all its worlds together, 0 to 100. */
+    /** How much of the worlds is generated. */
     public int percent() {
-        if (state.phase != Phase.GENERATING) {
-            return 0;
-        }
-        double total = 0;
-        double done = 0;
-        for (Map.Entry<Dim, Integer> e : state.radius.entrySet()) {
-            double area = (double) e.getValue() * e.getValue();
-            total += area;
-            done += state.generated.contains(e.getKey()) ? area : e.getKey() == generating ? area * percent / 100 : 0;
-        }
-        return (int) Math.min(99, 100 * done / total);
+        return state.phase == Phase.GENERATING ? state.now.percent() : 0;
     }
 
     public String problem() {
         return problem;
     }
 
+    /** The same for the next worlds: -1 when there are none, 100 when they are ready. */
+    public int aheadPercent() {
+        return state.ahead == null ? -1 : state.aheadReady ? 100 : state.ahead.percent();
+    }
+
+    public long needed() {
+        return needed;
+    }
+
+    public long free() {
+        return free;
+    }
+
     public World world(Dim d) {
-        return state.dims.contains(d) ? Bukkit.getWorld(d.worldName(state.id)) : null;
+        return state.now.world(d);
     }
 
     public List<World> worlds() {
-        List<World> all = new ArrayList<>();
-        for (Dim d : state.dims) {
-            World w = world(d);
-            if (w != null) {
-                all.add(w);
-            }
-        }
-        return all;
+        return state.now.worlds();
     }
 
     /** Where players arrive: the overworld if there is one. */

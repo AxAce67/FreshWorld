@@ -17,6 +17,7 @@ public final class ServerGenerator implements Generator {
 
     /** Chunks asked for at the same time. */
     private static final int AT_ONCE = 24;
+    private static final int AT_ONCE_GENTLE = 4;
     private static final double BUSY_MILLIS = 45;
 
     private final Plugin plugin;
@@ -37,7 +38,7 @@ public final class ServerGenerator implements Generator {
     }
 
     @Override
-    public void start(World world, int radius, boolean fresh, DoubleConsumer progress, Runnable done) {
+    public void start(World world, int radius, boolean fresh, boolean gentle, DoubleConsumer progress, Runnable done) {
         stop(false);
         int rings = (radius + 15) / 16;
         long total = (2L * rings + 1) * (2L * rings + 1);
@@ -51,7 +52,8 @@ public final class ServerGenerator implements Generator {
                 done.run();
                 return;
             }
-            int most = Bukkit.getAverageTickTime() < BUSY_MILLIS ? AT_ONCE : 1;
+            boolean slow = gentle && !Bukkit.getOnlinePlayers().isEmpty();
+            int most = Bukkit.getAverageTickTime() < BUSY_MILLIS ? slow ? AT_ONCE_GENTLE : AT_ONCE : slow ? 0 : 1;
             while (waiting < most && asked < total) {
                 int[] at = spiral(asked++);
                 waiting++;

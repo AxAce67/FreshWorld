@@ -57,6 +57,9 @@ public final class FreshWorldPlugin extends JavaPlugin {
         new Metrics(this, 36315);
         command("freshworld", new FreshWorldCommand(this));
         command("resource", new ResourceCommand(this));
+        if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {
+            Placeholders.add(this);
+        }
         // Once before the first player can join.
         gate.tick();
         getServer().getScheduler().runTaskTimer(this, () -> {

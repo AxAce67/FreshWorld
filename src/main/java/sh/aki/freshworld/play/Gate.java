@@ -175,6 +175,11 @@ public final class Gate implements Listener {
         if (e.getTo().getWorld().equals(e.getFrom().getWorld()) || e.getPlayer().hasPermission(BYPASS)) {
             return;
         }
+        if (plugin.resets().isAhead(e.getTo().getWorld())) {
+            e.setCancelled(true);
+            plugin.messages().send(e.getPlayer(), "go.ahead");
+            return;
+        }
         plugin.resets().of(e.getTo().getWorld()).filter(r -> !r.open()).ifPresent(r -> {
             e.setCancelled(true);
             tellClosed(e.getPlayer(), r);

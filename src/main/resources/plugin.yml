@@ -5,7 +5,7 @@ api-version: '1.21.1'
 description: Deletes and remakes resource worlds on a schedule and lets players in when they are ready.
 authors: [AxAce67]
 website: https://github.com/AxAce67/FreshWorld
-softdepend: [Chunky, ChunkyBorder]
+softdepend: [Chunky, ChunkyBorder, PlaceholderAPI]
 
 commands:
   freshworld:

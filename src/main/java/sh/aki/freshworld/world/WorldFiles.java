@@ -56,6 +56,20 @@ public final class WorldFiles {
         Files.writeString(folder.resolve(MARK), NOTE + key + "\n", StandardCharsets.UTF_8);
     }
 
+    /** Gives a world made by this set another name. Done already if there was a crash after it. */
+    public static void rename(Path from, Path to, String key) throws IOException {
+        if (!marked(from, key)) {
+            if (marked(to, key)) {
+                return;
+            }
+            throw new IOException("missing: " + from);
+        }
+        if (Files.exists(to, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("there is already a world in " + to);
+        }
+        Files.move(from, to);
+    }
+
     /**
      * Deletes a world folder with everything in it. The mark goes last, so that it can be tried again after a crash.
      *

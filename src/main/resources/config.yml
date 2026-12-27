@@ -27,6 +27,9 @@ worlds:
     end-radius: 1000
     # Generate all of it before players are let in.
     pregenerate: true
+    # Make the next worlds this long before a reset (6h, 1d), so that players hardly have to wait for them. Until the
+    # reset it takes twice the space, and the server works more while people play. Empty: make them at the reset.
+    prepare-ahead: ""
     # Put a world border at the radius.
     border: true
     # Empty: another seed every time. Or some of your own, used in turn: [123, -456]

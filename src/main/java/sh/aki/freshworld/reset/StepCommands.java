@@ -31,6 +31,6 @@ final class StepCommands {
                 .replace("{nether}", Dim.NETHER.worldName(set.id))
                 .replace("{end}", Dim.THE_END.worldName(set.id))
                 .replace("{season}", Integer.toString(set.season))
-                .replace("{seed}", Long.toString(set.seed));
+                .replace("{seed}", Long.toString(set.now.seed));
     }
 }

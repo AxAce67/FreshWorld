@@ -38,10 +38,13 @@ Nobody gets in until all of the terrain is generated. On a server that is only f
 ### Terrain and borders
 
 - [Chunky](https://modrinth.com/plugin/chunky) generates the terrain if it is there, otherwise the server itself
+- The next worlds can be made in the background before a reset. When the time comes they are swapped in, so that the wait is short (off by default)
+- Without enough space on the disk, the worlds of now stay and the admins are told
 - A border at the edge of each world, from [ChunkyBorder](https://modrinth.com/plugin/chunkyborder) if it is there
 
-### Discord and commands
+### Messages and commands
 
+- With [PlaceholderAPI](https://modrinth.com/plugin/placeholderapi), scoreboards and the like can show the time until the next reset
 - Discord hears of the warnings, the start of a reset, how far the generation is, and the opening
 - Run commands of your own before a reset, when the worlds are there, and when they open
 

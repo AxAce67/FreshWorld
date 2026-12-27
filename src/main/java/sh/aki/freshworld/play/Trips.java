@@ -72,7 +72,7 @@ public final class Trips {
         if (w == null) {
             return;
         }
-        int radius = r.state().radius.get(r.state().dims.iterator().next());
+        int radius = r.state().now.radius.get(r.state().now.dims().iterator().next());
         CompletableFuture<Location> place = plugin.settings().entry().random()
                 ? Landing.random(w, radius) : CompletableFuture.completedFuture(Landing.onSpawn(w));
         place.thenAccept(at -> {

@@ -10,6 +10,7 @@ import sh.aki.freshworld.i18n.Messages;
 import sh.aki.freshworld.reset.Running;
 import sh.aki.freshworld.reset.SetState;
 import sh.aki.freshworld.reset.SetState.Phase;
+import sh.aki.freshworld.world.Space;
 
 import java.io.IOException;
 import java.util.List;
@@ -78,7 +79,7 @@ public final class FreshWorldCommand implements TabExecutor {
                     m.send(s, "create.exists", name, state.id);
                 } else if (!isNew && !confirmed) {
                     m.send(s, "reset.confirm", name,
-                            String.join(", ", state.dims.stream().map(d -> d.worldName(state.id)).toList()), state.id);
+                            String.join(", ", state.now.dims().stream().map(d -> d.worldName(state.id)).toList()), state.id);
                 } else {
                     begin(s, r);
                 }
@@ -106,7 +107,8 @@ public final class FreshWorldCommand implements TabExecutor {
         try {
             String why = plugin.resets().begin(r);
             if (why != null) {
-                m.send(s, why, r.set().name(), r.problem() == null ? "" : r.problem());
+                m.send(s, why, r.set().name(), r.problem() == null ? "" : r.problem(),
+                        Space.text(r.needed()), Space.text(r.free()));
             }
         } catch (IOException e) {
             plugin.getLogger().severe("Could not begin the reset of " + r.state().id + ": " + e);
@@ -123,13 +125,17 @@ public final class FreshWorldCommand implements TabExecutor {
                 case NEW -> m.get(s, "status.new", state.id);
                 case OPEN -> m.get(s, "status.open", state.season);
                 case CLEARING -> m.get(s, "status.clearing");
-                case CREATING -> m.get(s, "status.creating");
+                case SWAPPING, CREATING -> m.get(s, "status.creating");
                 case GENERATING -> m.get(s, "status.generating", r.percent(), state.id);
             };
             long left = (state.next - System.currentTimeMillis()) / 1000;
             Component next = state.next == 0 ? m.get(s, "status.never")
                     : m.get(s, "status.next", plugin.date(state.next), m.time(s, Math.max(0, left)));
             m.send(s, "status.entry", r.set().name(), phase, next);
+            int ahead = r.aheadPercent();
+            if (ahead >= 0) {
+                m.send(s, ahead == 100 ? "status.ahead-ready" : "status.ahead", ahead);
+            }
             if (r.problem() != null) {
                 m.send(s, "status.problem", r.problem());
             }
