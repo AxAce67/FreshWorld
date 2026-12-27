@@ -146,13 +146,19 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
     const pos = await ask('data get entity Tester Pos', /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
     check('to firm ground inside the border', !!pos && Math.abs(+pos[1]) <= 96 && Math.abs(+pos[3]) <= 96 && +pos[2] > -60, pos ? pos[0] : '');
     const portal = (block) => cmd(`execute at Tester run setblock ~ ~ ~ ${block}`);
-    portal('nether_portal');
-    check('a Nether portal leads to its own Nether', await whereSoon('minecraft:resource_nether'));
+    // With its frame: a single portal block breaks when something next to it changes.
+    const nether = async (to, seconds) => {
+      cmd('execute at Tester run fill ~-1 ~-1 ~ ~2 ~3 ~ obsidian'); cmd('execute at Tester run fill ~ ~ ~ ~1 ~2 ~ nether_portal[axis=x]');
+      if (await whereSoon(to, seconds)) return true;
+      const there = await ask('execute at Tester if block ~ ~ ~ nether_portal run say PORTAL', /PORTAL/);
+      console.log(there ? 'FAIL the portal stands, but does nothing' : 'FAIL the portal is gone');
+      return false;
+    };
+    check('a Nether portal leads to its own Nether', await nether('minecraft:resource_nether', 15));
     await sleep(1000);
     // Out of the portal and into a new one: a player who just arrived stays put until leaving it.
     cmd('execute at Tester run tp Tester ~3 ~ ~'); await sleep(1500); cmd('execute at Tester run fill ~-1 ~ ~-1 ~1 ~1 ~1 air'); await sleep(14000);
-    portal('nether_portal');
-    check('and one there back to its overworld', await whereSoon('minecraft:resource', 25));
+    check('and one there back to its overworld', await nether('minecraft:resource', 25));
     cmd('execute at Tester run tp Tester ~3 ~ ~'); await sleep(1500);
     portal('end_portal');
     check('an End portal leads to its own End', await whereSoon('minecraft:resource_the_end'));
@@ -196,7 +202,7 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
     bot2.quit(); await sleep(500);
 
     // 7. crash right after the start of a reset, then the time comes while the server is off
-    cmd('freshworld reset resource confirm'); await sleep(60);
+    log = ''; cmd('freshworld reset resource confirm'); await waitLog(/HOOK closing resource 3/);
     await stop('SIGKILL');
     await startServer();
     await ready(4);
