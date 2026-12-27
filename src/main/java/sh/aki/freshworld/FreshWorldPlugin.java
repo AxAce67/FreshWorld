@@ -15,6 +15,7 @@ import sh.aki.freshworld.notify.Announcer;
 import sh.aki.freshworld.notify.Discord;
 import sh.aki.freshworld.play.Gate;
 import sh.aki.freshworld.play.Portals;
+import sh.aki.freshworld.play.Trips;
 import sh.aki.freshworld.reset.Resets;
 
 import java.io.File;
@@ -33,6 +34,7 @@ public final class FreshWorldPlugin extends JavaPlugin {
     private volatile Messages messages;
     private Resets resets;
     private Gate gate;
+    private Trips trips;
     private Discord discord;
     private Announcer announcer;
 
@@ -45,6 +47,7 @@ public final class FreshWorldPlugin extends JavaPlugin {
         discord = new Discord(this);
         announcer = new Announcer(this, discord);
         gate = new Gate(this);
+        trips = new Trips(this);
         resets = new Resets(this);
         resets.sync();
         getServer().getPluginManager().registerEvents(gate, this);
@@ -82,7 +85,8 @@ public final class FreshWorldPlugin extends JavaPlugin {
             getLogger().warning("config.yml: pregenerate-with is chunky, but Chunky is not running");
         }
         if (Borders.missing(settings.borderWith())) {
-            getLogger().warning("config.yml: border-with is chunky, but ChunkyBorder is not running; the game's own border is used");
+            getLogger().warning("config.yml: border-with is chunky, but ChunkyBorder is not running; "
+                    + "the game's own border is used");
         }
     }
 
@@ -142,6 +146,10 @@ public final class FreshWorldPlugin extends JavaPlugin {
 
     public Gate gate() {
         return gate;
+    }
+
+    public Trips trips() {
+        return trips;
     }
 
     public Discord discord() {

@@ -4,7 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.i18n.Messages;
-import sh.aki.freshworld.reset.Resets.Running;
+import sh.aki.freshworld.reset.Running;
 
 /** Tells the players, and Discord, what happens to a set of worlds. */
 public final class Announcer {

@@ -23,7 +23,8 @@ public final class Worlds {
     }
 
     public static Path folder(String name) {
-        return WorldFiles.folder(Bukkit.getWorldContainer().toPath(), Bukkit.getWorlds().getFirst().getWorldFolder().toPath(), name);
+        return WorldFiles.folder(Bukkit.getWorldContainer().toPath(),
+                Bukkit.getWorlds().getFirst().getWorldFolder().toPath(), name);
     }
 
     public static List<Path> loadedFolders() {

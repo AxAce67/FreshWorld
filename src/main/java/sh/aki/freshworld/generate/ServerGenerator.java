@@ -10,8 +10,8 @@ import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 
 /**
- * Generates with the server's own means, for servers without Chunky. Goes round the middle in growing squares and holds
- * back while the server is behind.
+ * Generates with the server's own means, for servers without Chunky. Goes round the middle in growing squares, one
+ * chunk after the other while the server is behind.
  */
 public final class ServerGenerator implements Generator {
 
@@ -23,6 +23,7 @@ public final class ServerGenerator implements Generator {
     private final LongSupplier saved;
     private final LongConsumer save;
     private BukkitTask task;
+    /** Changes with every start and stop, so that chunks of an earlier run are not counted. */
     private int run;
     private long asked;
     private long finished;
@@ -50,17 +51,16 @@ public final class ServerGenerator implements Generator {
                 done.run();
                 return;
             }
-            if (Bukkit.getAverageTickTime() < BUSY_MILLIS) {
-                while (waiting < AT_ONCE && asked < total) {
-                    int[] at = spiral(asked++);
-                    waiting++;
-                    world.getChunkAtAsync(at[0], at[1], true).whenComplete((c, e) -> {
-                        if (mine == run) {
-                            waiting--;
-                            finished++;
-                        }
-                    });
-                }
+            int most = Bukkit.getAverageTickTime() < BUSY_MILLIS ? AT_ONCE : 1;
+            while (waiting < most && asked < total) {
+                int[] at = spiral(asked++);
+                waiting++;
+                world.getChunkAtAsync(at[0], at[1], true).whenComplete((c, e) -> {
+                    if (mine == run) {
+                        waiting--;
+                        finished++;
+                    }
+                });
             }
             if (Bukkit.getCurrentTick() % 100 == 0) {
                 save.accept(finished);

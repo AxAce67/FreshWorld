@@ -23,8 +23,8 @@ public record PluginConfig(String language, ZoneId zone, Map<String, WorldSet> s
      *
      * @param name what players read, the id if there is none
      */
-    public record WorldSet(String id, String name, Schedule schedule, String scheduleText, Map<Dim, Integer> radius, List<Long> seeds,
-                           boolean pregenerate, boolean border) {
+    public record WorldSet(String id, String name, Schedule schedule, String scheduleText,
+                           Map<Dim, Integer> radius, List<Long> seeds, boolean pregenerate, boolean border) {
     }
 
     /**
@@ -140,7 +140,8 @@ public record PluginConfig(String language, ZoneId zone, Map<String, WorldSet> s
             }
         }
         String name = s.getString("name", "").trim();
-        return new WorldSet(id, name.isEmpty() ? id : name, schedule, text, Collections.unmodifiableMap(radius), List.copyOf(seeds),
+        return new WorldSet(id, name.isEmpty() ? id : name, schedule, text,
+                Collections.unmodifiableMap(radius), List.copyOf(seeds),
                 s.getBoolean("pregenerate", true), s.getBoolean("border", true));
     }
 

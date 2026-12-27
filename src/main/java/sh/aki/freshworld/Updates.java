@@ -53,7 +53,8 @@ final class Updates implements Listener {
                 .timeout(Duration.ofSeconds(20)).header("User-Agent", "FreshWorld/" + current).build();
         // A site that cannot be reached is no news: the server's owner can do nothing about it.
         http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).thenAccept(r -> {
-            String found = r.statusCode() == 200 ? JsonParser.parseString(r.body()).getAsJsonObject().get("number").getAsString() : "";
+            String found = r.statusCode() == 200
+                    ? JsonParser.parseString(r.body()).getAsJsonObject().get("number").getAsString() : "";
             if (isNewer(found, current) && plugin.isEnabled()) {
                 Bukkit.getScheduler().runTask(plugin, () -> found(found));
             }
@@ -79,7 +80,8 @@ final class Updates implements Listener {
     }
 
     private void tell(Player p) {
-        if (plugin.getConfig().getBoolean("update-check", true) && p.isOnline() && p.hasPermission("freshworld.admin") && told.add(p.getUniqueId())) {
+        if (plugin.getConfig().getBoolean("update-check", true) && p.isOnline() && p.hasPermission(FreshWorldPlugin.ADMIN)
+                && told.add(p.getUniqueId())) {
             plugin.messages().send(p, "update.new", newer, current);
         }
     }

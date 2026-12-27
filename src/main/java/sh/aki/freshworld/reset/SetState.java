@@ -33,18 +33,19 @@ public final class SetState {
     /** In the mark of every world of the set, and known only here. */
     public String key = UUID.randomUUID().toString();
     public Phase phase = Phase.NEW;
+    /** How many times the worlds have been made. */
     public int season;
     public long seed;
     /** Milliseconds, or 0 for no reset planned. */
     public long next;
     /** The schedule {@link #next} came from. */
     public String schedule = "";
-    public long made;
     /** Which worlds there are; the config may ask for others the next time. */
     public final Set<Dim> dims = EnumSet.noneOf(Dim.class);
     public final Set<Dim> generated = EnumSet.noneOf(Dim.class);
-    /** How far the server's own generation got in the world it is at. */
+    /** How far the server's own generation got in the world it is at; 0 when it has not begun. */
     public long chunks;
+    /** Game rules to carry over to the next worlds. */
     public final Map<Dim, Map<String, String>> rules = new EnumMap<>(Dim.class);
 
     public SetState(String id) {
@@ -69,7 +70,6 @@ public final class SetState {
         s.seed = y.getLong("seed");
         s.next = y.getLong("next");
         s.schedule = y.getString("schedule", "");
-        s.made = y.getLong("made");
         s.chunks = y.getLong("chunks");
         y.getStringList("worlds").forEach(d -> Dim.parse(d).ifPresent(s.dims::add));
         y.getStringList("generated").forEach(d -> Dim.parse(d).ifPresent(s.generated::add));
@@ -93,7 +93,6 @@ public final class SetState {
         y.set("seed", seed);
         y.set("next", next);
         y.set("schedule", schedule);
-        y.set("made", made);
         y.set("chunks", chunks);
         y.set("worlds", dims.stream().map(Enum::name).toList());
         y.set("generated", generated.stream().map(Enum::name).toList());

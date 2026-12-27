@@ -4,6 +4,7 @@
 
 資源ワールドを決めた時刻に作り直し、準備ができたらプレイヤーを入れる（Minecraft プラグイン、Paper / Purpur）
 
+[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/FreshWorld/ci.yml?branch=main&label=build)](https://github.com/AxAce67/FreshWorld/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/FreshWorld)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 [English](README.md) | **日本語**

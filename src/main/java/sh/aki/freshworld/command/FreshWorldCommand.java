@@ -7,7 +7,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.i18n.Messages;
-import sh.aki.freshworld.reset.Resets.Running;
+import sh.aki.freshworld.reset.Running;
 import sh.aki.freshworld.reset.SetState;
 import sh.aki.freshworld.reset.SetState.Phase;
 
@@ -77,8 +77,8 @@ public final class FreshWorldCommand implements TabExecutor {
                 if (sub.equals("create") && !isNew) {
                     m.send(s, "create.exists", name, state.id);
                 } else if (!isNew && !confirmed) {
-                    m.send(s, "reset.confirm", name, String.join(", ", state.dims.stream().map(d -> d.worldName(state.id)).toList()),
-                            state.id);
+                    m.send(s, "reset.confirm", name,
+                            String.join(", ", state.dims.stream().map(d -> d.worldName(state.id)).toList()), state.id);
                 } else {
                     begin(s, r);
                 }
@@ -149,7 +149,8 @@ public final class FreshWorldCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender s, Command command, String label, String[] args) {
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         List<String> all = args.length == 1 ? SUBS
-                : args.length == 2 && WITH_SET.contains(args[0].toLowerCase(Locale.ROOT)) ? List.copyOf(plugin.settings().sets().keySet())
+                : args.length == 2 && WITH_SET.contains(args[0].toLowerCase(Locale.ROOT))
+                ? List.copyOf(plugin.settings().sets().keySet())
                 : List.of();
         return all.stream().filter(x -> x.startsWith(typed)).toList();
     }

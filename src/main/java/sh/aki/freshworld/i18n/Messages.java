@@ -194,7 +194,8 @@ public final class Messages {
             String label = given.hasNext() ? fill(given.pop().value(), args) : command.strip();
             String hover = given.hasNext() ? fill(given.pop().value(), args) : hint;
             if (!player) {
-                return Tag.selfClosingInserting(Component.text(button ? "(" + command.strip() + ")" : label, NamedTextColor.YELLOW));
+                return Tag.selfClosingInserting(Component.text(button ? "(" + command.strip() + ")" : label,
+                        NamedTextColor.YELLOW));
             }
             return Tag.selfClosingInserting(Component.text(button ? "[" + label + "]" : label,
                             button ? NamedTextColor.AQUA : NamedTextColor.YELLOW)

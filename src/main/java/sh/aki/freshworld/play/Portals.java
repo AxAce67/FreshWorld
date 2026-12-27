@@ -1,6 +1,5 @@
 package sh.aki.freshworld.play;
 
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -11,7 +10,7 @@ import org.bukkit.event.entity.EntityPortalEvent;
 import org.bukkit.event.player.PlayerPortalEvent;
 import org.bukkit.event.player.PlayerTeleportEvent.TeleportCause;
 import sh.aki.freshworld.FreshWorldPlugin;
-import sh.aki.freshworld.reset.Resets.Running;
+import sh.aki.freshworld.reset.Running;
 import sh.aki.freshworld.world.Dim;
 
 import java.util.Optional;
@@ -69,7 +68,7 @@ public final class Portals implements Listener {
         if (end) {
             if (env == World.Environment.THE_END) {
                 World normal = set.world(Dim.NORMAL);
-                return (normal == null ? Bukkit.getWorlds().getFirst() : normal).getSpawnLocation().add(0.5, 0, 0.5);
+                return normal == null ? Trips.home() : Landing.onSpawn(normal);
             }
             World there = set.world(Dim.THE_END);
             return there == null ? null : Landing.endPlatform(there);
@@ -80,7 +79,8 @@ public final class Portals implements Listener {
             return null;
         }
         double scale = out ? 8 : 0.125;
-        return new Location(there, from.getX() * scale, Math.clamp(from.getY(), there.getMinHeight() + 1.0, there.getMaxHeight() - 1.0),
+        return new Location(there, from.getX() * scale,
+                Math.clamp(from.getY(), there.getMinHeight() + 1.0, there.getMaxHeight() - 1.0),
                 from.getZ() * scale, from.getYaw(), from.getPitch());
     }
 }

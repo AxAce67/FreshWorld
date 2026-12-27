@@ -25,6 +25,10 @@ public final class Landing {
     private Landing() {
     }
 
+    static Location onSpawn(World w) {
+        return w.getSpawnLocation().add(0.5, 0, 0.5);
+    }
+
     /** The place to arrive at in a new world, as near to the middle as there is one, but at most {@code radius} away. */
     public static CompletableFuture<Location> spawn(World w, int radius) {
         return find(w, inside(radius), true, 0);

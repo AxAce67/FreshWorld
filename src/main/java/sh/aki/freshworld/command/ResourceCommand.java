@@ -6,7 +6,7 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.i18n.Messages;
-import sh.aki.freshworld.reset.Resets.Running;
+import sh.aki.freshworld.reset.Running;
 
 import java.util.List;
 import java.util.Locale;
@@ -29,14 +29,14 @@ public final class ResourceCommand implements TabExecutor {
             return true;
         }
         if (args.length == 0 && plugin.resets().of(p.getWorld()).isPresent()) {
-            plugin.gate().leave(p);
+            plugin.trips().leave(p);
             return true;
         }
         Optional<Running> r = args.length == 0 ? plugin.resets().all().stream().findFirst() : plugin.resets().get(args[0]);
         if (r.isEmpty()) {
             m.send(p, "error.no-set", args.length == 0 ? "" : args[0], String.join(", ", plugin.settings().sets().keySet()));
         } else {
-            plugin.gate().enter(p, r.get());
+            plugin.trips().enter(p, r.get());
         }
         return true;
     }

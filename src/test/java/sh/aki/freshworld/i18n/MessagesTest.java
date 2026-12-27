@@ -36,7 +36,8 @@ class MessagesTest {
     @Test
     void everyKeyUsedInCodeExists() throws IOException {
         Map<String, String> en = Messages.bundled("en");
-        Pattern literal = Pattern.compile("\"((?:error|chat|time|announce|gate|go|portal|status|create|reset|skip|open|reload|update|help|discord-test)\\.[a-z.-]+)\"");
+        Pattern literal = Pattern.compile("\"((?:error|chat|time|announce|gate|go|portal|status|create"
+                + "|reset|skip|open|reload|update|help|discord-test)\\.[a-z.-]+)\"");
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             // config paths look like message keys, so the config code and the main class are skipped
             for (Path f : files.filter(p -> p.toString().endsWith(".java") && !p.toString().contains("/config/")

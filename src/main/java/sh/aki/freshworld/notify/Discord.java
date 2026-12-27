@@ -7,7 +7,7 @@ import org.bukkit.Bukkit;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.config.PluginConfig;
 import sh.aki.freshworld.i18n.Messages;
-import sh.aki.freshworld.reset.Resets.Running;
+import sh.aki.freshworld.reset.Running;
 import sh.aki.freshworld.reset.SetState.Phase;
 
 import java.net.URI;

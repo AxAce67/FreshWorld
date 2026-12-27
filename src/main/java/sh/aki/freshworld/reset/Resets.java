@@ -5,12 +5,8 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.config.PluginConfig;
-import sh.aki.freshworld.config.PluginConfig.With;
 import sh.aki.freshworld.config.PluginConfig.WorldSet;
 import sh.aki.freshworld.generate.Borders;
-import sh.aki.freshworld.generate.ChunkyGenerator;
-import sh.aki.freshworld.generate.Generator;
-import sh.aki.freshworld.generate.ServerGenerator;
 import sh.aki.freshworld.play.Landing;
 import sh.aki.freshworld.reset.SetState.Phase;
 import sh.aki.freshworld.world.Dim;
@@ -20,7 +16,6 @@ import sh.aki.freshworld.world.Worlds;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,88 +29,18 @@ import java.util.concurrent.ThreadLocalRandom;
  */
 public final class Resets {
 
-    /** A set with what is known about it only while the server runs. */
-    public static final class Running {
-        private WorldSet set;
-        private final SetState state;
-        private double percent;
-        private Dim generating;
-        private long warned = Long.MAX_VALUE;
-        private boolean busy;
-        private int failures;
-        private long retryAt;
-        private String problem;
-
-        private Running(WorldSet set, SetState state) {
-            this.set = set;
-            this.state = state;
-        }
-
-        public WorldSet set() {
-            return set;
-        }
-
-        public SetState state() {
-            return state;
-        }
-
-        public boolean open() {
-            return state.phase == Phase.OPEN;
-        }
-
-        /** Of all its worlds together, 0 to 100. */
-        public int percent() {
-            if (state.phase != Phase.GENERATING) {
-                return 0;
-            }
-            double total = 0;
-            double done = 0;
-            for (Map.Entry<Dim, Integer> e : set.radius().entrySet()) {
-                double area = (double) e.getValue() * e.getValue();
-                total += area;
-                done += state.generated.contains(e.getKey()) ? area : e.getKey() == generating ? area * percent / 100 : 0;
-            }
-            return (int) Math.min(99, 100 * done / total);
-        }
-
-        public String problem() {
-            return problem;
-        }
-
-        public World world(Dim d) {
-            return state.dims.contains(d) ? Bukkit.getWorld(d.worldName(state.id)) : null;
-        }
-
-        public List<World> worlds() {
-            List<World> all = new ArrayList<>();
-            for (Dim d : state.dims) {
-                World w = world(d);
-                if (w != null) {
-                    all.add(w);
-                }
-            }
-            return all;
-        }
-
-        /** Where players arrive: the overworld if there is one. */
-        public World main() {
-            return worlds().isEmpty() ? null : worlds().getFirst();
-        }
-    }
-
     /** Tries before a failure is reported, since a file may only be busy for a moment. */
     private static final int QUIET_FAILURES = 3;
 
     private final FreshWorldPlugin plugin;
     private final Path dir;
     private final Map<String, Running> sets = new LinkedHashMap<>();
-    private Generator chunky;
-    private Generator active;
-    private Running generatingFor;
+    private final Generation generation;
 
     public Resets(FreshWorldPlugin plugin) {
         this.plugin = plugin;
         this.dir = plugin.getDataFolder().toPath().resolve("data");
+        this.generation = new Generation(plugin, this::save);
     }
 
     public Collection<Running> all() {
@@ -128,7 +53,8 @@ public final class Resets {
 
     /** The set a world belongs to. */
     public Optional<Running> of(World w) {
-        return sets.values().stream().filter(r -> r.state.dims.stream().anyMatch(d -> d.worldName(r.state.id).equals(w.getName())))
+        return sets.values().stream()
+                .filter(r -> r.state.dims.stream().anyMatch(d -> d.worldName(r.state.id).equals(w.getName())))
                 .findFirst();
     }
 
@@ -137,8 +63,8 @@ public final class Resets {
         PluginConfig c = plugin.settings();
         sets.values().removeIf(r -> {
             boolean gone = !c.sets().containsKey(r.state.id);
-            if (gone && r == generatingFor) {
-                stopGenerating(false);
+            if (gone) {
+                generation.stop(r, false);
             }
             return gone;
         });
@@ -150,7 +76,8 @@ public final class Resets {
                 try {
                     r = new Running(s, SetState.load(s.id(), file(s.id())));
                 } catch (IOException e) {
-                    plugin.getLogger().severe("The worlds of " + s.id() + " are left alone, their file could not be read: " + e.getMessage());
+                    plugin.getLogger().severe("The worlds of " + s.id() + " are left alone, "
+                            + "their file could not be read: " + e.getMessage());
                     continue;
                 }
                 sets.put(s.id(), r);
@@ -160,7 +87,7 @@ public final class Resets {
             }
             if (r.state.phase != Phase.NEW && !r.state.schedule.equals(s.scheduleText())) {
                 plan(r, Instant.now());
-                trySave(r);
+                save(r);
             }
         }
     }
@@ -252,9 +179,7 @@ public final class Resets {
                 return "reset.taken";
             }
         }
-        if (r == generatingFor) {
-            stopGenerating(true);
-        }
+        generation.stop(r, true);
         boolean first = r.state.phase == Phase.NEW;
         for (Dim d : r.state.dims) {
             World w = r.world(d);
@@ -269,7 +194,7 @@ public final class Resets {
         r.problem = null;
         r.state.save(file(r.state.id));
         plugin.announcer().closing(r, first);
-        run(r, plugin.settings().commands().closing());
+        StepCommands.run(plugin, r.state, plugin.settings().commands().closing());
         return null;
     }
 
@@ -326,7 +251,7 @@ public final class Resets {
         s.chunks = 0;
         s.phase = Phase.CREATING;
         r.failures = 0;
-        trySave(r);
+        save(r);
     }
 
     /** One world each time it is called, to spread the work. */
@@ -357,11 +282,10 @@ public final class Resets {
                 return;
             }
             at.getWorld().setSpawnLocation(at);
-            s.made = System.currentTimeMillis();
-            run(r, plugin.settings().commands().created());
+            StepCommands.run(plugin, r.state, plugin.settings().commands().created());
             if (r.set.pregenerate()) {
                 s.phase = Phase.GENERATING;
-                trySave(r);
+                save(r);
             } else {
                 open(r);
             }
@@ -369,84 +293,19 @@ public final class Resets {
     }
 
     private void generate(Running r) throws IOException {
-        if (generatingFor != null) {
-            return; // one at a time
-        }
-        SetState s = r.state;
-        Dim next = null;
-        for (Dim d : s.dims) {
-            if (!s.generated.contains(d) && r.set.radius().containsKey(d) && r.world(d) != null) {
-                next = d;
-                break;
-            }
-        }
-        if (next == null) {
+        if (generation.idle() && !generation.next(r)) {
             open(r);
-            return;
         }
-        Dim d = next;
-        boolean fresh = s.chunks == 0;
-        s.chunks = Math.max(1, s.chunks);
-        s.save(file(s.id));
-        r.generating = d;
-        r.percent = 0;
-        generatingFor = r;
-        active = generator(r);
-        try {
-            active.start(r.world(d), r.set.radius().get(d), fresh, percent -> r.percent = percent, () -> {
-                generatingFor = null;
-                r.generating = null;
-                r.failures = 0;
-                s.generated.add(d);
-                s.chunks = 0;
-                trySave(r);
-            });
-        } catch (RuntimeException e) {
-            generatingFor = null;
-            throw e;
-        }
-    }
-
-    private Generator generator(Running r) {
-        With with = plugin.settings().generateWith();
-        if (with != With.SERVER && Bukkit.getPluginManager().isPluginEnabled("Chunky")) {
-            if (chunky == null) {
-                chunky = ChunkyGenerator.find(plugin);
-            }
-            if (chunky != null) {
-                return chunky;
-            }
-        }
-        if (with == With.CHUNKY) {
-            throw new IllegalStateException("config.yml wants Chunky, but it is not running");
-        }
-        return new ServerGenerator(plugin, () -> r.state.chunks, n -> {
-            r.state.chunks = Math.max(1, n);
-            trySave(r);
-        });
-    }
-
-    private void stopGenerating(boolean forget) {
-        if (active != null) {
-            active.stop(forget);
-        }
-        if (generatingFor != null) {
-            generatingFor.generating = null;
-        }
-        generatingFor = null;
-        active = null;
     }
 
     /** Lets players in, also when not everything is generated yet. */
     public void open(Running r) {
-        if (r == generatingFor) {
-            stopGenerating(true);
-        }
+        generation.stop(r, true);
         r.state.phase = Phase.OPEN;
         r.failures = 0;
         r.problem = null;
-        trySave(r);
-        run(r, plugin.settings().commands().ready());
+        save(r);
+        StepCommands.run(plugin, r.state, plugin.settings().commands().ready());
         plugin.announcer().ready(r);
         plugin.gate().opened(r);
     }
@@ -457,7 +316,7 @@ public final class Resets {
             return false;
         }
         plan(r, Instant.ofEpochMilli(r.state.next));
-        trySave(r);
+        save(r);
         return true;
     }
 
@@ -472,22 +331,7 @@ public final class Resets {
         }
     }
 
-    private void run(Running r, List<String> commands) {
-        for (String raw : commands) {
-            String c = raw.replace("{set}", r.state.id).replace("{world}", Dim.NORMAL.worldName(r.state.id))
-                    .replace("{nether}", Dim.NETHER.worldName(r.state.id)).replace("{end}", Dim.THE_END.worldName(r.state.id))
-                    .replace("{season}", Integer.toString(r.state.season)).replace("{seed}", Long.toString(r.state.seed));
-            try {
-                if (!Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c)) {
-                    plugin.getLogger().warning("config.yml, commands: there is no command /" + c);
-                }
-            } catch (RuntimeException e) {
-                plugin.getLogger().warning("config.yml, commands: /" + c + " failed: " + e);
-            }
-        }
-    }
-
-    private void trySave(Running r) {
+    private void save(Running r) {
         try {
             r.state.save(file(r.state.id));
         } catch (IOException e) {
@@ -500,6 +344,6 @@ public final class Resets {
     }
 
     public void close() {
-        stopGenerating(false);
+        generation.close();
     }
 }
