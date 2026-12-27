@@ -166,7 +166,17 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
     await sleep(1000); cmd('execute in minecraft:resource_the_end run tp Tester 104 60 0'); await sleep(500);
     portal('end_portal');
     check('and back from there', await whereSoon('minecraft:resource'));
-    check('/resource again goes back', await (async () => { bot.chat('/resource'); return whereSoon('minecraft:overworld'); })());
+    // Someone still landing has the trip cancelled, is told so, and tries again. Any other reason is a failure.
+    const home = async () => {
+      for (let i = 0; i < 3; i++) {
+        told.length = 0; bot.chat('/resource');
+        if (await whereSoon('minecraft:overworld', 6)) return true;
+        console.log('     not moved, told: ' + JSON.stringify(told));
+        if (!told.some((l) => /you moved or were hurt/i.test(l))) return false;
+      }
+      return false;
+    };
+    check('/resource again goes back', await home());
 
     // 4. a reset with a player inside
     cmd('execute in minecraft:resource run gamerule keepInventory true'); cmd('execute in minecraft:resource run gamerule keep_inventory true');
