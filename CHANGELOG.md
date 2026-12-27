@@ -7,10 +7,10 @@ All notable changes to this project are documented here. Versions follow
 
 ### Fixed
 
-- After a change of the radius in the config, `/resource` no longer leads outside the border of the world that is still there
-- While nobody can join (`while-preparing: kick`), players with `freshworld.bypass` can, not only operators
-- After a restart in the middle of a reset, the message on Discord goes on showing the progress
-- With ChunkyBorder, `border: false` removes the border at the next reset; before, the old one stayed
+- After the radius was raised in the config, `/resource` could lead outside the border of the world that was still there
+- While nobody could join (`while-preparing: kick`), players with `freshworld.bypass` who are not operators were turned away too
+- After a restart in the middle of a reset, the message on Discord stayed at the progress of before
+- With ChunkyBorder, the old border stayed after a change to `border: false`, also in the next world
 
 ## 0.1.0 - 2026-12-27
 
