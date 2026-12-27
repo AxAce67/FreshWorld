@@ -1,5 +1,25 @@
 Makes resource worlds (overworld, Nether and End), and deletes and makes them again with new terrain at the times you set. The server does not restart. It works for resource worlds inside a survival server and for a server that is only for resources.
 
+## How a reset goes
+
+### A new world
+
+![A new resource world](../images/world.webp)
+
+When the time comes, the old world is deleted and one with new terrain is made. Players inside go back to where they came from first.
+
+### Waiting until it is ready
+
+![Waiting in the main world](../images/wait.webp)
+
+Nobody gets in until all of the terrain is generated. On a server that is only for resources, a bar at the top shows how far it is, and players are moved when it is done.
+
+### Seeing where it is
+
+![One world is open, the other is being generated](../images/status.webp)
+
+`/freshworld` shows whether a world is open or being generated, and when the next reset is.
+
 ## Features
 
 ### New worlds at set times

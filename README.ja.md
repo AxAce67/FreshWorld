@@ -6,14 +6,18 @@
 
 資源ワールドを決めた時刻に作り直し、準備ができたらプレイヤーを入れる（Minecraft プラグイン、Paper / Purpur）
 
-[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/FreshWorld/ci.yml?branch=main&label=build)](https://github.com/AxAce67/FreshWorld/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/FreshWorld)](LICENSE)<br>
+[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/FreshWorld/ci.yml?branch=main&label=build)](https://github.com/AxAce67/FreshWorld/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/FreshWorld?include_prereleases&label=release)](https://github.com/AxAce67/FreshWorld/releases) [![license](https://img.shields.io/github/license/AxAce67/FreshWorld)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 [English](README.md) | **日本語**
 
 </div>
 
+ダウンロード: [CraftShelf](https://shelf.aki.sh/p/freshworld) · [GitHub Releases](https://github.com/AxAce67/FreshWorld/releases)
+
 資源ワールド（オーバーワールド、ネザー、エンド）を作り、決めた時刻に消して新しい地形で作り直します。サーバーの再起動は要りません。生存サーバーの中の資源ワールドにも、資源専用のサーバーにも使えます。
+
+<img src=".github/images/world.jpg" width="100%" alt="新しい資源ワールド">
 
 ## できること
 
@@ -41,6 +45,8 @@
 - `wait`: メインのワールドで待ってもらいます。進み具合が画面の上に出て、終わると自動で移動します
 - `kick`: サーバーに入れません。理由と進み具合を表示します
 
+<img src=".github/images/ja/wait.jpg" width="100%" alt="メインのワールドで待っているところ。上に進み具合が出ます">
+
 サーバーを最初に作ったときのワールド（`world`）は、待つための場所として残ります。作り直しません。
 
 ## コマンドと権限
@@ -55,6 +61,8 @@
 | `/freshworld open <名前>` | `freshworld.admin` | 生成の途中でも入れるようにする |
 | `/freshworld discord` | `freshworld.admin` | Discord にテストを送る |
 | `/freshworld reload` | `freshworld.admin` | 設定とメッセージを再読み込み |
+
+<img src=".github/images/ja/status.jpg" width="100%" alt="/freshworld の画面。公開中のワールドと生成中のワールド">
 
 `freshworld.use` は全員、他は OP が持っています。`freshworld.bypass`（OP）があると、準備中でも入れて、待ち時間もありません。
 

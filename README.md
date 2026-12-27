@@ -6,14 +6,18 @@
 
 Makes resource worlds new at set times and lets players in when they are ready (Minecraft plugin, Paper / Purpur)
 
-[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/FreshWorld/ci.yml?branch=main&label=build)](https://github.com/AxAce67/FreshWorld/actions/workflows/ci.yml) [![license](https://img.shields.io/github/license/AxAce67/FreshWorld)](LICENSE)<br>
+[![build](https://img.shields.io/github/actions/workflow/status/AxAce67/FreshWorld/ci.yml?branch=main&label=build)](https://github.com/AxAce67/FreshWorld/actions/workflows/ci.yml) [![release](https://img.shields.io/github/v/release/AxAce67/FreshWorld?include_prereleases&label=release)](https://github.com/AxAce67/FreshWorld/releases) [![license](https://img.shields.io/github/license/AxAce67/FreshWorld)](LICENSE)<br>
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
 
 **English** | [日本語](README.ja.md)
 
 </div>
 
+Download: [CraftShelf](https://shelf.aki.sh/en/p/freshworld) · [GitHub Releases](https://github.com/AxAce67/FreshWorld/releases)
+
 Makes resource worlds (overworld, Nether and End), and deletes and makes them again with new terrain at the times you set. The server does not restart. It works for resource worlds inside a survival server and for a server that is only for resources.
+
+<img src=".github/images/world.jpg" width="100%" alt="A new resource world">
 
 ## Features
 
@@ -41,6 +45,8 @@ With `entry.mode: join`, everyone who joins goes straight to the resource world.
 - `wait`: players wait in the main world. A bar at the top shows how far it is, and they are moved when it is done
 - `kick`: nobody can join. They see why, and how far it is
 
+<img src=".github/images/en/wait.jpg" width="100%" alt="Waiting in the main world, with a bar for how far it is">
+
 The world the server made at first (`world`) stays as the place to wait. It is never reset.
 
 ## Commands and permissions
@@ -55,6 +61,8 @@ The world the server made at first (`world`) stays as the place to wait. It is n
 | `/freshworld open <name>` | `freshworld.admin` | Let players in before everything is generated |
 | `/freshworld discord` | `freshworld.admin` | Send a test message to Discord |
 | `/freshworld reload` | `freshworld.admin` | Reload config and messages |
+
+<img src=".github/images/en/status.jpg" width="100%" alt="/freshworld: one world is open, the other is being generated">
 
 Everyone has `freshworld.use`, operators have the others. With `freshworld.bypass` (operators) you get in while the worlds are not ready, and without a wait.
 
