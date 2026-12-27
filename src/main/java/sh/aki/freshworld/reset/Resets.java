@@ -5,6 +5,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.config.PluginConfig;
+import sh.aki.freshworld.config.PluginConfig.With;
 import sh.aki.freshworld.config.PluginConfig.WorldSet;
 import sh.aki.freshworld.generate.Borders;
 import sh.aki.freshworld.play.Landing;
@@ -80,6 +81,7 @@ public final class Resets {
                             + "their file could not be read: " + e.getMessage());
                     continue;
                 }
+                addMissing(r);
                 sets.put(s.id(), r);
                 if (r.state.phase == Phase.OPEN || r.state.phase == Phase.GENERATING) {
                     load(r);
@@ -89,6 +91,15 @@ public final class Resets {
                 plan(r, Instant.now());
                 save(r);
             }
+        }
+    }
+
+    /** The files of 0.1.0 say nothing about the borders. What the config has is most likely what the worlds have. */
+    private void addMissing(Running r) {
+        SetState s = r.state;
+        if (s.season > 0 && s.radius.isEmpty()) {
+            s.dims.forEach(d -> s.radius.put(d, r.set.radius().getOrDefault(d, 64)));
+            s.chunkyBorder = r.set.border() && Borders.byChunky(plugin.settings().borderWith());
         }
     }
 
@@ -210,6 +221,9 @@ public final class Resets {
         }
         Path keep = dir.resolve("world-settings");
         for (World w : worlds) {
+            if (r.state.chunkyBorder) {
+                Borders.removeFromChunky(w);
+            }
             Worlds.keepSettings(w.getWorldFolder().toPath(), keep);
             if (!Bukkit.unloadWorld(w, false)) {
                 throw new IOException("the server did not unload " + w.getName());
@@ -247,6 +261,9 @@ public final class Resets {
         s.season++;
         s.dims.clear();
         s.dims.addAll(r.set.radius().keySet());
+        s.radius.clear();
+        s.radius.putAll(r.set.radius());
+        s.chunkyBorder = false;
         s.generated.clear();
         s.chunks = 0;
         s.phase = Phase.CREATING;
@@ -269,13 +286,16 @@ public final class Resets {
             World w = Worlds.open(name, d, s.seed, s.key);
             Map<String, String> rules = s.rules.get(d);
             Worlds.applyRules(w, rules != null ? rules : Worlds.rules(Bukkit.getWorlds().getFirst()));
-            if (r.set.border() && r.set.radius().containsKey(d)) {
-                Borders.set(w, r.set.radius().get(d), plugin.settings().borderWith());
+            if (r.set.border()) {
+                With with = plugin.settings().borderWith();
+                s.chunkyBorder |= Borders.byChunky(with);
+                save(r);
+                Borders.set(w, s.radius.get(d), with);
             }
             return;
         }
         r.busy = true;
-        Landing.spawn(r.main(), r.set.radius().getOrDefault(s.dims.iterator().next(), 64)).whenComplete((at, e) -> {
+        Landing.spawn(r.main(), s.radius.get(s.dims.iterator().next())).whenComplete((at, e) -> {
             r.busy = false;
             if (e != null) {
                 failed(r, new IOException("no place to arrive at: " + e));
@@ -331,7 +351,7 @@ public final class Resets {
         }
     }
 
-    private void save(Running r) {
+    public void save(Running r) {
         try {
             r.state.save(file(r.state.id));
         } catch (IOException e) {

@@ -48,7 +48,7 @@ public final class Running {
         }
         double total = 0;
         double done = 0;
-        for (Map.Entry<Dim, Integer> e : set.radius().entrySet()) {
+        for (Map.Entry<Dim, Integer> e : state.radius.entrySet()) {
             double area = (double) e.getValue() * e.getValue();
             total += area;
             done += state.generated.contains(e.getKey()) ? area : e.getKey() == generating ? area * percent / 100 : 0;

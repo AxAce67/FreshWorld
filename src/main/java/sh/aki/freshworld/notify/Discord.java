@@ -8,6 +8,7 @@ import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.config.PluginConfig;
 import sh.aki.freshworld.i18n.Messages;
 import sh.aki.freshworld.reset.Running;
+import sh.aki.freshworld.reset.SetState;
 import sh.aki.freshworld.reset.SetState.Phase;
 
 import java.net.URI;
@@ -44,21 +45,11 @@ public final class Discord {
 
     private final FreshWorldPlugin plugin;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-    /** The message of a reset that is under way, which is changed instead of posting new ones. */
-    private final Map<String, Followed> followed = new HashMap<>();
+    /** What the message of each set's reset says now, by the id of the set. */
+    private final Map<String, String> shown = new HashMap<>();
     /** One request after the other, so that messages keep their order. */
     private CompletableFuture<Void> last = CompletableFuture.completedFuture(null);
     private int seconds;
-
-    private static final class Followed {
-        private final String key;
-        private String message;
-        private String shown = "";
-
-        private Followed(String key) {
-            this.key = key;
-        }
-    }
 
     public Discord(FreshWorldPlugin plugin) {
         this.plugin = plugin;
@@ -77,23 +68,35 @@ public final class Discord {
 
     /** Posts that a reset began, in a message that {@link #tick} keeps up to date. */
     void follow(Running r, String key) {
+        SetState s = r.state();
+        s.message = null;
+        s.messageKey = off() ? null : key;
         if (off()) {
             return;
         }
-        Followed f = new Followed(key);
-        followed.put(r.state().id, f);
-        send("POST", "?wait=true", body(Color.GRAY, false, key, r.set().name(), step(r)), answer ->
-                f.message = JsonParser.parseString(answer).getAsJsonObject().get("id").getAsString());
-        f.shown = step(r);
+        shown.put(s.id, step(r));
+        send("POST", "?wait=true", body(Color.GRAY, false, key, r.set().name(), step(r)), answer -> {
+            if (key.equals(s.messageKey)) {
+                s.message = JsonParser.parseString(answer).getAsJsonObject().get("id").getAsString();
+                plugin.resets().save(r);
+            }
+        });
     }
 
     void finish(Running r) {
-        Followed f = followed.remove(r.state().id);
-        if (f != null && f.message != null && !off()) {
-            send("PATCH", "/messages/" + f.message, body(Color.GRAY, false, f.key, r.set().name(),
-                    text("discord.step-done")), a -> {
-            });
+        SetState s = r.state();
+        if (s.message != null && s.messageKey != null && !off()) {
+            change(r, text("discord.step-done"));
         }
+        s.message = null;
+        s.messageKey = null;
+        plugin.resets().save(r);
+    }
+
+    private void change(Running r, String step) {
+        SetState s = r.state();
+        send("PATCH", "/messages/" + s.message, body(Color.GRAY, false, s.messageKey, r.set().name(), step), a -> {
+        });
     }
 
     /** Called every second. */
@@ -102,12 +105,10 @@ public final class Discord {
             return;
         }
         for (Running r : plugin.resets().all()) {
-            Followed f = followed.get(r.state().id);
+            SetState s = r.state();
             String step = step(r);
-            if (f != null && f.message != null && !step.equals(f.shown)) {
-                f.shown = step;
-                send("PATCH", "/messages/" + f.message, body(Color.GRAY, false, f.key, r.set().name(), step), a -> {
-                });
+            if (s.message != null && s.messageKey != null && !r.open() && !step.equals(shown.put(s.id, step))) {
+                change(r, step);
             }
         }
     }

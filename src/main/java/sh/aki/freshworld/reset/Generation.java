@@ -33,7 +33,7 @@ final class Generation {
     boolean next(Running r) {
         SetState s = r.state;
         for (Dim d : s.dims) {
-            if (!s.generated.contains(d) && r.set.radius().containsKey(d) && r.world(d) != null) {
+            if (!s.generated.contains(d) && r.world(d) != null) {
                 start(r, d);
                 return true;
             }
@@ -48,7 +48,7 @@ final class Generation {
         boolean fresh = s.chunks == 0;
         s.chunks = Math.max(1, s.chunks);
         save.accept(r);
-        g.start(r.world(d), r.set.radius().get(d), fresh, percent -> r.percent = percent, () -> {
+        g.start(r.world(d), s.radius.get(d), fresh, percent -> r.percent = percent, () -> {
             clear();
             r.failures = 0;
             s.generated.add(d);

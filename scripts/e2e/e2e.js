@@ -76,7 +76,8 @@ worlds:
   resource:
     schedule: every 30 days 04:00
     dimensions: [normal, nether, the_end]
-    radius: 96
+    radius: ${more.radius || 96}
+    border: ${more.border !== false}
     nether-radius: 64
     end-radius: 64
   taken:
@@ -194,8 +195,12 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
       || !!(await ask('execute in minecraft:resource run gamerule keep_inventory', /true/)));
     check('and the settings of Paper', fs.readFileSync(path.join(folder('resource'), 'paper-world.yml'), 'utf8').includes('disable: true'));
 
-    // 5. a player who left there before a reset
+    // 5. a player who left there before a reset, after the config got another radius that the world does not have yet
+    config({ radius: 3000 }); await ask('freshworld reload', /reloaded/i);
     bot.chat('/resource'); await whereSoon('minecraft:resource');
+    const old = await ask('data get entity Tester Pos', /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
+    check('a new radius waits for the next world', !!old && Math.abs(+old[1]) <= 96 && Math.abs(+old[3]) <= 96, old ? old[0] : '');
+    config({}); await ask('freshworld reload', /reloaded/i);
     bot.quit(); await sleep(1500);
     log = ''; cmd('freshworld reset resource confirm');
     await waitLog(/HOOK created/, 60000);
@@ -204,8 +209,13 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
     await sleep(700);
     const half = /HOOK ready/.test(plain(log)) ? 'was already done' : '';
     await stop('SIGKILL');
+    const first = posts.splice(0);
     await startServer();
-    if (!half) await ready(3);
+    if (!half) {
+      await ready(3); await sleep(1000);
+      check('the message on Discord goes on after a crash', posts.some((p) => p.method === 'PATCH' && p.url.endsWith('/messages/777')), titles().join(', '));
+    }
+    posts.unshift(...first);
     check('it goes on after a crash', !!(await ask('freshworld', /open[\s\S]*no\. 3/)), half);
     let bot2 = await join('Tester');
     check('a player of the old world starts in the main one', await where() === 'minecraft:overworld');
@@ -239,13 +249,26 @@ const regions = () => { const f = folder('resource'); return fs.existsSync(path.
     check('waits in the main world', await where() === 'minecraft:overworld' || /HOOK ready/.test(plain(log)));
     await ready(6);
     check('and goes back in when it is ready', await whereSoon('minecraft:resource'));
-    config({ mode: 'join', preparing: 'kick' }); cmd('freshworld reload'); await sleep(500);
+    config({ mode: 'join', preparing: 'kick', border: false }); cmd('freshworld reload'); await sleep(500);
     let kicked = null; bot2.once('kicked', (r) => { kicked = JSON.stringify(r); });
     log = ''; cmd('freshworld reset resource confirm'); await waitLog(/HOOK created/, 60000);
     check('or is sent off the server', !!kicked && /being made new/.test(kicked), kicked || '');
     const refused = await join('Tester').then((b) => { b.quit(); return ''; }, (e) => e.message);
     check('and cannot join until then', /being made new/.test(refused) || /HOOK ready/.test(plain(log)), refused.slice(0, 160));
+    // Without a plugin for permissions, all players get it.
+    const permissions = (text) => { fs.writeFileSync(path.join(dir, 'permissions.yml'), text); cmd('bukkit:reload permissions'); return sleep(400); };
+    await permissions('e2e.everyone:\n  default: true\n  children:\n    freshworld.bypass: true\n');
+    const late = /HOOK ready/.test(plain(log)) ? 'was already open' : '';
+    const helper = await join('Helper').then((b) => { b.quit(); return ''; }, (e) => e.message);
+    check('but those with freshworld.bypass can', !helper, helper.slice(0, 160) + late);
+    await permissions('');
     await ready(7);
+    if (plugins === 'chunkyborder') {
+      check('without a border ChunkyBorder forgets the old one', !(await ask('chunky border list', /resource:? /)), plain(log).slice(0, 200));
+    } else {
+      const b = await ask('execute in minecraft:resource run worldborder get', /([\d.]+) block/);
+      check('without a border there is none', !!b && Number(b[1]) > 1e6, b ? b[1] : '');
+    }
     bot2 = await join('Tester');
     check('then can', await whereSoon('minecraft:resource'));
 

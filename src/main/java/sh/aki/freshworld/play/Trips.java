@@ -9,7 +9,6 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
 import sh.aki.freshworld.FreshWorldPlugin;
 import sh.aki.freshworld.reset.Running;
-import sh.aki.freshworld.world.Dim;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -73,8 +72,7 @@ public final class Trips {
         if (w == null) {
             return;
         }
-        Dim dim = r.state().dims.iterator().next();
-        int radius = r.set().radius().getOrDefault(dim, 64);
+        int radius = r.state().radius.get(r.state().dims.iterator().next());
         CompletableFuture<Location> place = plugin.settings().entry().random()
                 ? Landing.random(w, radius) : CompletableFuture.completedFuture(Landing.onSpawn(w));
         place.thenAccept(at -> {

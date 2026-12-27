@@ -4,13 +4,11 @@ import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
-import org.bukkit.OfflinePlayer;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -27,9 +25,7 @@ import sh.aki.freshworld.world.Dim;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 /** Lets players into the worlds only when they are ready, and moves those out whose world is no more. */
 public final class Gate implements Listener {
@@ -40,10 +36,9 @@ public final class Gate implements Listener {
     /** The set and its season a player is in, to tell after a reset that the world of then is gone. */
     private final NamespacedKey visit;
     private final Map<UUID, BossBar> bars = new HashMap<>();
-    /** For the threads that logins come on. */
-    private volatile boolean closed;
+    private final Door door = new Door();
+    /** The server list may ask on another thread. */
     private volatile Component closedText = Component.empty();
-    private volatile Set<UUID> operators = Set.of();
 
     public Gate(FreshWorldPlugin plugin) {
         this.plugin = plugin;
@@ -64,8 +59,11 @@ public final class Gate implements Listener {
             String lang = plugin.messages().languageOf(Bukkit.getConsoleSender());
             closedText = plugin.messages().in(lang, "gate.closed", r.set().name(), r.percent());
         }
-        closed = set.isPresent() && entry.kick();
-        operators = Bukkit.getOperators().stream().map(OfflinePlayer::getUniqueId).collect(Collectors.toUnmodifiableSet());
+        if (set.isPresent() && entry.kick()) {
+            door.close(plugin, closedText);
+        } else {
+            door.open();
+        }
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (set.isPresent() && !entry.kick()) {
                 Component text = plugin.messages().get(p, "gate.bar", set.get().set().name(), set.get().percent());
@@ -119,13 +117,6 @@ public final class Gate implements Listener {
                     plugin.trips().go(p, r);
                 }
             }
-        }
-    }
-
-    @EventHandler
-    public void onLogin(AsyncPlayerPreLoginEvent e) {
-        if (closed && e.getLoginResult() == AsyncPlayerPreLoginEvent.Result.ALLOWED && !operators.contains(e.getUniqueId())) {
-            e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, closedText);
         }
     }
 

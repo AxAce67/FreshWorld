@@ -42,9 +42,16 @@ public final class SetState {
     public String schedule = "";
     /** Which worlds there are; the config may ask for others the next time. */
     public final Set<Dim> dims = EnumSet.noneOf(Dim.class);
+    /** How far those worlds go; the config may have other numbers by now. */
+    public final Map<Dim, Integer> radius = new EnumMap<>(Dim.class);
+    /** Whether ChunkyBorder was told of their borders. It keeps them when a world is deleted. */
+    public boolean chunkyBorder;
     public final Set<Dim> generated = EnumSet.noneOf(Dim.class);
     /** How far the server's own generation got in the world it is at; 0 when it has not begun. */
     public long chunks;
+    /** The message on Discord about the reset under way: its id once Discord has answered, and what it is about. */
+    public String message;
+    public String messageKey;
     /** Game rules to carry over to the next worlds. */
     public final Map<Dim, Map<String, String>> rules = new EnumMap<>(Dim.class);
 
@@ -73,7 +80,13 @@ public final class SetState {
         s.chunks = y.getLong("chunks");
         y.getStringList("worlds").forEach(d -> Dim.parse(d).ifPresent(s.dims::add));
         y.getStringList("generated").forEach(d -> Dim.parse(d).ifPresent(s.generated::add));
+        s.chunkyBorder = y.getBoolean("chunky-border");
+        s.message = y.getString("message");
+        s.messageKey = y.getString("message-key");
         for (Dim d : Dim.values()) {
+            if (y.isInt("radius/" + d.name())) {
+                s.radius.put(d, y.getInt("radius/" + d.name()));
+            }
             ConfigurationSection rules = y.getConfigurationSection("rules/" + d.name());
             if (rules != null) {
                 Map<String, String> m = new LinkedHashMap<>();
@@ -96,6 +109,10 @@ public final class SetState {
         y.set("chunks", chunks);
         y.set("worlds", dims.stream().map(Enum::name).toList());
         y.set("generated", generated.stream().map(Enum::name).toList());
+        radius.forEach((d, blocks) -> y.set("radius/" + d.name(), blocks));
+        y.set("chunky-border", chunkyBorder);
+        y.set("message", message);
+        y.set("message-key", messageKey);
         rules.forEach((d, m) -> m.forEach((k, v) -> y.set("rules/" + d.name() + "/" + k, v)));
         Files.createDirectories(file.getParent());
         Path tmp = file.resolveSibling(file.getFileName() + ".tmp");

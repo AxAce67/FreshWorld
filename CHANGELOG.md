@@ -3,6 +3,15 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 - 2026-12-27
+
+### Fixed
+
+- After a change of the radius in the config, `/resource` no longer leads outside the border of the world that is still there
+- While nobody can join (`while-preparing: kick`), players with `freshworld.bypass` can, not only operators
+- After a restart in the middle of a reset, the message on Discord goes on showing the progress
+- With ChunkyBorder, `border: false` removes the border at the next reset; before, the old one stayed
+
 ## 0.1.0 - 2026-12-27
 
 First version.

@@ -28,6 +28,11 @@ class SetStateTest {
         s.dims.add(Dim.NORMAL);
         s.dims.add(Dim.THE_END);
         s.generated.add(Dim.NORMAL);
+        s.radius.put(Dim.NORMAL, 2000);
+        s.radius.put(Dim.THE_END, 500);
+        s.chunkyBorder = true;
+        s.message = "1234567890123456789";
+        s.messageKey = "discord.closing";
         s.chunks = 99;
         s.rules.put(Dim.NORMAL, Map.of("keepInventory", "true", "minecraft:spawn.mobs", "false"));
         Path f = dir.resolve("data/resource.yml");
@@ -41,6 +46,10 @@ class SetStateTest {
         assertEquals(s.schedule, b.schedule);
         assertEquals(s.dims, b.dims);
         assertEquals(s.generated, b.generated);
+        assertEquals(s.radius, b.radius);
+        assertEquals(s.chunkyBorder, b.chunkyBorder);
+        assertEquals(s.message, b.message);
+        assertEquals(s.messageKey, b.messageKey);
         assertEquals(99, b.chunks);
         assertEquals(s.rules, b.rules);
     }
