@@ -6,6 +6,7 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
+import sh.aki.freshworld.bstats.Metrics;
 import sh.aki.freshworld.command.FreshWorldCommand;
 import sh.aki.freshworld.command.ResourceCommand;
 import sh.aki.freshworld.config.PluginConfig;
@@ -53,6 +54,7 @@ public final class FreshWorldPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(gate, this);
         getServer().getPluginManager().registerEvents(new Portals(this), this);
         getServer().getPluginManager().registerEvents(new Updates(this), this);
+        new Metrics(this, 36315);
         command("freshworld", new FreshWorldCommand(this));
         command("resource", new ResourceCommand(this));
         // Once before the first player can join.

@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # FreshWorld
 
 資源ワールドを決めた時刻に作り直し、準備ができたらプレイヤーを入れる（Minecraft プラグイン、Paper / Purpur）
@@ -30,7 +32,7 @@
 2. `plugins/FreshWorld/config.yml` で広さと時期を決め、`/freshworld reload` で反映します。
 3. `/freshworld create resource` でワールドを作ります。生成が終わると公開され、`/resource` で行けます。
 
-生成にかかる時間は、広さとサーバーの性能で変わります。初期設定は、オーバーワールドが半径 2000、ネザーとエンドが半径 1000 です。初めは小さくして試してください。
+生成にかかる時間は、広さとサーバーの性能で変わります。初期設定は、オーバーワールドが半径 2000、ネザーとエンドが半径 1000 です。Mac 1 台で、誰も遊んでいない状態で Chunky を使わずに試すと、約 31 分、約 900MB でした。初めは小さくして試してください。
 
 ### 資源専用のサーバーで使う
 
@@ -123,6 +125,7 @@ commands:
 - Paper 1.21.1〜26.3、または Purpur などの派生版。Spigot と Folia では動きません
 - Java 21 以降
 - メッセージは日本語と英語。プレイヤーのゲームの言語に合わせます
+- サーバーのバージョンや人数などの統計を、匿名で [bStats](https://bstats.org) に送ります。止めるには `plugins/bStats/config.yml` で `enabled: false` にします
 - 新しい版があるかを、1 日 2 回 [CraftShelf](https://shelf.aki.sh) に問い合わせます。送るのは、このプラグインと Minecraft のバージョンだけです。止めるには `config.yml` で `update-check: false` にします
 
 ## ビルド

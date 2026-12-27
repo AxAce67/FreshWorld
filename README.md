@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src=".github/icon.png" width="96" height="96" alt="">
+
 # FreshWorld
 
 Makes resource worlds new at set times and lets players in when they are ready (Minecraft plugin, Paper / Purpur)
@@ -30,7 +32,7 @@ Makes resource worlds (overworld, Nether and End), and deletes and makes them ag
 2. Set the size and the times in `plugins/FreshWorld/config.yml`, then run `/freshworld reload`.
 3. Run `/freshworld create resource` to make the worlds. They open when they are generated, and `/resource` takes players there.
 
-How long generating takes depends on the size and the server. By default the overworld goes 2000 blocks from the middle, and the Nether and the End 1000. Start small to try it out.
+How long generating takes depends on the size and the server. By default the overworld goes 2000 blocks from the middle, and the Nether and the End 1000. On one Mac with nobody playing and without Chunky, that took about 31 minutes and 900 MB. Start small to try it out.
 
 ### On a server that is only for resources
 
@@ -123,6 +125,7 @@ Every change to the code is tried on real servers with a bot: making and resetti
 - Paper 1.21.1 to 26.3, or a fork such as Purpur. Not Spigot or Folia
 - Java 21 or later
 - Messages in English and Japanese, following each player's game language
+- Sends anonymous usage statistics (server version, number of players and the like) to [bStats](https://bstats.org). To turn it off, set `enabled: false` in `plugins/bStats/config.yml`
 - Asks [CraftShelf](https://shelf.aki.sh) twice a day whether there is a new version. It sends only the versions of this plugin and of Minecraft. To turn it off, set `update-check: false` in `config.yml`
 
 ## Building
