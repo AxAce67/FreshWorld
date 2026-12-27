@@ -1,0 +1,71 @@
+# FreshWorld
+# After a change: /freshworld reload
+
+# auto (each player's own language), en or ja
+language: auto
+
+# Look for a new version twice a day and tell the admins. Nothing is downloaded.
+update-check: true
+
+# For the times below, such as Asia/Tokyo. Empty: the server's own.
+time-zone: ""
+
+# The worlds that are deleted and made again. Nothing is made until you say so once: /freshworld create resource
+# A world that FreshWorld did not make is never deleted.
+worlds:
+  # The name of the world. The Nether and the End are resource_nether and resource_the_end.
+  resource:
+    # What players read. Empty: the name above.
+    name: ""
+    # every monday 04:00 | every 30 days 04:00 | every 2 weeks 04:00 | every 12 hours | monthly 1 04:00 | never
+    schedule: every monday 04:00
+    # Any of normal, nether and the_end. Portals lead from one to the other.
+    dimensions: [normal, nether, the_end]
+    # How far each world goes from the middle, in blocks.
+    radius: 2000
+    nether-radius: 1000
+    end-radius: 1000
+    # Generate all of it before players are let in.
+    pregenerate: true
+    # Put a world border at the radius.
+    border: true
+    # Empty: another seed every time. Or some of your own, used in turn: [123, -456]
+    seeds: []
+
+entry:
+  # command: players go with /resource, for a server with other worlds
+  # join: everyone who joins goes straight to the first world above, for a server that is only for resources
+  mode: command
+  # With join, while the worlds are made: wait (in the main world) or kick (nobody can join)
+  while-preparing: wait
+  # Where players arrive: random or spawn
+  place: random
+  # Seconds to stand still after /resource
+  wait: 3
+
+# auto: Chunky if it is there, otherwise the server itself. Or chunky, or server.
+pregenerate-with: auto
+# auto: ChunkyBorder if it is there, otherwise the game's own border. Or chunky, or server.
+border-with: auto
+
+# Tell the players this long before a reset.
+warnings: [1d, 1h, 10m, 1m]
+
+discord:
+  # Channel settings > Integrations > Webhooks > Copy Webhook URL. Keep it secret. Empty: off.
+  webhook: ""
+  # en or ja
+  language: en
+  # Empty, @everyone, @here or <@&role id>, for warnings and when the worlds are open
+  mention: ""
+  # Keep the message about a reset up to date with how far it is
+  progress: true
+
+# Commands the console runs. {world} {nether} {end} {set} {season} {seed} are replaced.
+commands:
+  # Before the players are moved out
+  closing: []
+  # When the worlds are there, before they are generated
+  created: []
+  # When players are let in
+  ready: []

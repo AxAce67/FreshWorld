@@ -1,0 +1,257 @@
+// End-to-end test: starts a real Paper server, has FreshWorld make, generate and reset small worlds, and sends a
+// mineflayer bot there. Run it through scripts/e2e-test.sh, which prepares the server.
+// usage: node e2e.js <serverDir> <java> <botVersion> [chunky|chunkyborder]
+const { spawn } = require('child_process');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const mineflayer = require('mineflayer');
+const [dir, java, version, plugins] = process.argv.slice(2);
+const PORT = Number(process.env.E2E_PORT || 25660);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => { results.push(!!ok); console.log(`${ok ? 'PASS' : 'FAIL'} ${name} ${detail}`); };
+let server, log = '', all = '';
+
+// Stands in for Discord and CraftShelf.
+const posts = [];
+const web = http.createServer((req, res) => {
+  let body = '';
+  req.on('data', (d) => { body += d; }).on('end', () => {
+    if (req.method !== 'GET') posts.push({ method: req.method, url: req.url, body: JSON.parse(body) });
+    // The first post is refused once, as Discord does when there are too many.
+    if (posts.length === 1 && !web.refused) { web.refused = true; posts.pop(); res.writeHead(429, { 'Retry-After': '1' }); res.end('{}'); return; }
+    res.end(req.method === 'GET' ? '{"number":"0.0.1"}' : '{"id":"777"}');
+  });
+}).listen(0, '127.0.0.1');
+const titles = () => posts.map((p) => `${p.method} ${p.body.embeds[0].title}`);
+
+async function startServer() {
+  if (!web.listening) await new Promise((r) => web.once('listening', r));
+  const at = `http://127.0.0.1:${web.address().port}`;
+  log = '';
+  server = spawn(java, ['-Xms1G', '-Xmx1500M', '-Duser.language=en', `-Dfreshworld.updates=${at}`, `-Dfreshworld.discord=${at}/hook`,
+    '-jar', 'paper.jar', 'nogui'], { cwd: dir });
+  for (const s of [server.stdout, server.stderr]) s.on('data', (d) => { log += d; all += d; });
+  await waitLog(/Done \(/, 240000);
+}
+const plain = (s) => s.replace(/\x1b\[[0-9;]*m/g, '');
+async function waitLog(re, timeout = 20000) {
+  const end = Date.now() + timeout;
+  while (Date.now() < end) { if (re.test(plain(log))) return true; await sleep(100); }
+  throw new Error('timeout waiting for ' + re);
+}
+const cmd = (c) => server.stdin.write(c + '\n');
+async function ask(c, re, wait = 700) { log = ''; cmd(c); await sleep(wait); return re.exec(plain(log)); }
+async function stop(signal) {
+  const gone = new Promise((r) => server.once('exit', r));
+  if (signal) server.kill(signal); else cmd('stop');
+  await gone;
+}
+// Set by commands.ready in the config, so it comes after everything else of a reset.
+const ready = (n) => waitLog(new RegExp(`HOOK ready resource ${n}\\b`), 120000);
+
+const told = [];
+async function join(name) {
+  const bot = mineflayer.createBot({ host: '127.0.0.1', port: PORT, username: name, version, auth: 'offline' });
+  bot.on('messagestr', (m) => told.push(m));
+  await new Promise((res, rej) => {
+    bot.once('spawn', res);
+    bot.once('kicked', (r) => rej(new Error('kicked ' + JSON.stringify(r))));
+    bot.once('error', rej);
+  });
+  await sleep(2500);
+  return bot;
+}
+const where = async () => ((await ask('data get entity Tester Dimension', /entity data: "([^"]+)"/)) || [])[1];
+async function whereSoon(dim, seconds = 15) {
+  for (let i = 0; i < seconds; i++) { if (await where() === dim) return true; await sleep(300); }
+  return false;
+}
+const heard = async (re, what, wait = 1500) => { told.length = 0; await what(); await sleep(wait); return told.find((l) => re.test(l)); };
+
+const config = (more) => fs.writeFileSync(path.join(dir, 'plugins/FreshWorld/config.yml'), `
+language: en
+worlds:
+  resource:
+    schedule: every 30 days 04:00
+    dimensions: [normal, nether, the_end]
+    radius: 96
+    nether-radius: 64
+    end-radius: 64
+  taken:
+    schedule: never
+    dimensions: [normal]
+    radius: 64
+entry:
+  mode: ${more.mode || 'command'}
+  while-preparing: ${more.preparing || 'wait'}
+  place: random
+  wait: 1
+warnings: [15s, 5s]
+discord:
+  webhook: https://discord.com/api/webhooks/1/test
+  mention: "@here"
+commands:
+  closing: ["say HOOK closing {set} {season}"]
+  created: ["say HOOK created {world} {nether} {end}"]
+  ready: ["/say HOOK ready {set} {season}"]
+`);
+// Since 26.1 worlds are inside the main one.
+const nested = () => fs.existsSync(path.join(dir, 'world/dimensions/minecraft/overworld'));
+const folder = (name) => path.join(dir, nested() ? 'world/dimensions/minecraft' : '.', name);
+const seedOf = () => (/^seed: (-?\d+)/m.exec(fs.readFileSync(path.join(dir, 'plugins/FreshWorld/data/resource.yml'), 'utf8')) || [])[1];
+const regions = () => { const f = folder('resource'); return fs.existsSync(path.join(f, 'region')) ? fs.readdirSync(path.join(f, 'region')).length : 0; };
+
+(async () => {
+  try {
+    fs.mkdirSync(path.join(dir, 'plugins/FreshWorld'), { recursive: true });
+    config({});
+    await startServer();
+    cmd('gamerule doImmediateRespawn true'); cmd('gamerule immediate_respawn true');
+
+    // 1. nothing is made without being asked, and nobody else's world is touched
+    check('nothing is made by itself', !fs.existsSync(folder('resource')) && !!(await ask('freshworld', /not made yet/)));
+    fs.mkdirSync(path.join(folder('taken'), 'region'), { recursive: true });
+    fs.writeFileSync(path.join(folder('taken'), 'region/r.0.0.mca'), 'homes');
+    check('a world it did not make is refused', !!(await ask('freshworld create taken', /already another world with this name/)));
+    await sleep(1500);
+    check('and is still there', fs.readFileSync(path.join(folder('taken'), 'region/r.0.0.mca'), 'utf8') === 'homes'
+      && !fs.existsSync(path.join(folder('taken'), 'freshworld.txt')));
+
+    // 2. the worlds are made and generated
+    log = ''; cmd('freshworld create resource');
+    await waitLog(/HOOK created resource resource_nether resource_the_end/, 60000);
+    const bot = await join('Tester');
+    check('nobody gets in while it is generated', !!(await heard(/not ready yet|being made new/, () => bot.chat('/resource'))) || /HOOK ready/.test(plain(log)));
+    if (!/HOOK ready/.test(plain(log))) {
+      cmd('execute in minecraft:resource run tp Tester 0 200 0'); await sleep(600);
+      check('nor by other ways', await where() === 'minecraft:overworld' || /HOOK ready/.test(plain(log)));
+    }
+    await ready(1);
+    check('the worlds are made', ['resource', 'resource_nether', 'resource_the_end'].every((w) => fs.existsSync(path.join(folder(w), 'freshworld.txt'))));
+    check('the steps came in order', /HOOK closing resource 0[\s\S]*HOOK created[\s\S]*HOOK ready resource 1/.test(plain(all)));
+    if (plugins) check('Chunky generated them', /\[Chunky\].*resource/.test(plain(all)) || /Task (started|finished|running).*resource/.test(plain(all)));
+    if (plugins === 'chunkyborder') {
+      check('ChunkyBorder has the border', !!(await ask('chunky border list', /resource.*96/)));
+    } else {
+      const b = await ask('execute in minecraft:resource run worldborder get', /([\d.]+) block/);
+      check('the world has a border', !!b && Number(b[1]) >= 191 && Number(b[1]) <= 193, b ? b[1] : '');
+    }
+    check('the server did not hang', !/has not responded|Can't keep up/.test(plain(all)));
+
+    // 3. in, through the portals, and back
+    cmd('gamemode creative Tester');
+    check('/resource takes a player there', !!(await heard(/You are in resource/, () => bot.chat('/resource'), 4000)) && await where() === 'minecraft:resource');
+    const pos = await ask('data get entity Tester Pos', /\[(-?[\d.]+)d, (-?[\d.]+)d, (-?[\d.]+)d\]/);
+    check('to firm ground inside the border', !!pos && Math.abs(+pos[1]) <= 96 && Math.abs(+pos[3]) <= 96 && +pos[2] > -60, pos ? pos[0] : '');
+    const portal = (block) => cmd(`execute at Tester run setblock ~ ~ ~ ${block}`);
+    portal('nether_portal');
+    check('a Nether portal leads to its own Nether', await whereSoon('minecraft:resource_nether'));
+    await sleep(1000);
+    // Out of the portal and into a new one: a player who just arrived stays put until leaving it.
+    cmd('execute at Tester run tp Tester ~3 ~ ~'); await sleep(1500); cmd('execute at Tester run fill ~-1 ~ ~-1 ~1 ~1 ~1 air'); await sleep(14000);
+    portal('nether_portal');
+    check('and one there back to its overworld', await whereSoon('minecraft:resource', 25));
+    cmd('execute at Tester run tp Tester ~3 ~ ~'); await sleep(1500);
+    portal('end_portal');
+    check('an End portal leads to its own End', await whereSoon('minecraft:resource_the_end'));
+    check('onto the platform', !!(await ask('execute in minecraft:resource_the_end if block 100 48 0 obsidian run say PLATFORM', /PLATFORM/)));
+    await sleep(1000); cmd('execute in minecraft:resource_the_end run tp Tester 104 60 0'); await sleep(500);
+    portal('end_portal');
+    check('and back from there', await whereSoon('minecraft:resource'));
+    check('/resource again goes back', await (async () => { bot.chat('/resource'); return whereSoon('minecraft:overworld'); })());
+
+    // 4. a reset with a player inside
+    cmd('execute in minecraft:resource run gamerule keepInventory true'); cmd('execute in minecraft:resource run gamerule keep_inventory true');
+    cmd('execute in minecraft:resource run difficulty hard');
+    fs.appendFileSync(path.join(folder('resource'), 'paper-world.yml'), '\nentities:\n  behavior:\n    pillager-patrols:\n      disable: true\n');
+    bot.chat('/resource'); await whereSoon('minecraft:resource');
+    const before = seedOf();
+    check('a reset wants a yes', !!(await ask('freshworld reset resource', /deletes everything/)) && seedOf() === before);
+    log = ''; cmd('freshworld reset resource confirm');
+    await waitLog(/HOOK created/, 60000);
+    check('the player is out', await where() === 'minecraft:overworld');
+    check('the seed is another', seedOf() !== before, `${before} -> ${seedOf()}`);
+    await ready(2);
+    check('game rules are carried over', !!(await ask('execute in minecraft:resource run gamerule keepInventory', /true/))
+      || !!(await ask('execute in minecraft:resource run gamerule keep_inventory', /true/)));
+    check('and the settings of Paper', fs.readFileSync(path.join(folder('resource'), 'paper-world.yml'), 'utf8').includes('disable: true'));
+
+    // 5. a player who left there before a reset
+    bot.chat('/resource'); await whereSoon('minecraft:resource');
+    bot.quit(); await sleep(1500);
+    log = ''; cmd('freshworld reset resource confirm');
+    await waitLog(/HOOK created/, 60000);
+
+    // 6. the server dies while it generates
+    await sleep(700);
+    const half = /HOOK ready/.test(plain(log)) ? 'was already done' : '';
+    await stop('SIGKILL');
+    await startServer();
+    if (!half) await ready(3);
+    check('it goes on after a crash', !!(await ask('freshworld', /open[\s\S]*no\. 3/)), half);
+    let bot2 = await join('Tester');
+    check('a player of the old world starts in the main one', await where() === 'minecraft:overworld');
+    bot2.quit(); await sleep(500);
+
+    // 7. crash right after the start of a reset, then the time comes while the server is off
+    cmd('freshworld reset resource confirm'); await sleep(60);
+    await stop('SIGKILL');
+    await startServer();
+    await ready(4);
+    check('also when it crashed at the very start', regions() > 0);
+    await stop();
+    const data = path.join(dir, 'plugins/FreshWorld/data/resource.yml');
+    fs.writeFileSync(data, fs.readFileSync(data, 'utf8').replace(/^next: \d+/m, `next: ${Date.now() + 75000}`));
+    await startServer();
+    bot2 = await join('Tester');
+    told.length = 0;
+    await waitLog(/HOOK closing resource 4/, 90000);
+    check('it warns before the time comes', told.filter((l) => /will be made new in 15 seconds|will be made new in 5 seconds/.test(l)).length === 2, JSON.stringify(told.slice(0, 4)));
+    await ready(5);
+    const next = /^next: (\d+)/m.exec(fs.readFileSync(data, 'utf8'));
+    check('the next one is planned', !!next && +next[1] > Date.now() + 28 * 86400e3);
+    const skipped = await ask('freshworld skip resource', /is left out/);
+    check('it can be skipped', !!skipped && +/^next: (\d+)/m.exec(fs.readFileSync(data, 'utf8'))[1] > +next[1] + 28 * 86400e3);
+
+    // 8. a server that is only for resources
+    config({ mode: 'join' }); cmd('freshworld reload'); await sleep(500); bot2.quit(); await sleep(1000);
+    bot2 = await join('Tester');
+    check('everyone who joins is in the resource world', await whereSoon('minecraft:resource'));
+    log = ''; cmd('freshworld reset resource confirm'); await waitLog(/HOOK created/, 60000);
+    check('waits in the main world', await where() === 'minecraft:overworld' || /HOOK ready/.test(plain(log)));
+    await ready(6);
+    check('and goes back in when it is ready', await whereSoon('minecraft:resource'));
+    config({ mode: 'join', preparing: 'kick' }); cmd('freshworld reload'); await sleep(500);
+    let kicked = null; bot2.once('kicked', (r) => { kicked = JSON.stringify(r); });
+    log = ''; cmd('freshworld reset resource confirm'); await waitLog(/HOOK created/, 60000);
+    check('or is sent off the server', !!kicked && /being made new/.test(kicked), kicked || '');
+    const refused = await join('Tester').then((b) => { b.quit(); return ''; }, (e) => e.message);
+    check('and cannot join until then', /being made new/.test(refused) || /HOOK ready/.test(plain(log)), refused.slice(0, 160));
+    await ready(7);
+    bot2 = await join('Tester');
+    check('then can', await whereSoon('minecraft:resource'));
+
+    // 9. Discord
+    await sleep(1500);
+    const t = titles().filter((x, i, l) => !x.startsWith('PATCH') || x !== l[i - 1]); // how often the progress changes depends on the machine
+    check('Discord heard of it in order', t[0] === 'POST resource is being made' && t[1] === 'PATCH resource is being made' && t[2] === 'POST resource is open', t.slice(0, 4).join(', '));
+    check('and of the warnings', t.filter((x) => x === 'POST resource will be made new soon').length === 2);
+    check('mentions only where they belong', posts.every((p) => !p.body.content || /soon|open/.test(p.body.embeds[0].title)) && posts.some((p) => p.body.content === '@here'));
+    check('the webhook is not in the log', !/webhooks\/1/.test(all));
+    bot2.quit(); await sleep(500);
+
+    const errors = plain(all).split('\n').filter((l) => /(ERROR\]|Exception|SEVERE)/.test(l) && !/There is already a world taken|No key layers|RCON/.test(l));
+    check('no errors in the log', errors.length === 0, errors.slice(0, 4).join(' | '));
+    await stop();
+    check('the other world is still there', fs.readFileSync(path.join(folder('taken'), 'region/r.0.0.mca'), 'utf8') === 'homes');
+  } catch (e) {
+    check('the test ran to its end', false, e.stack);
+    fs.writeFileSync(path.join(dir, 'last.txt'), plain(log));
+    if (server && server.exitCode === null) server.kill('SIGKILL');
+  }
+  const failed = results.filter((r) => !r).length;
+  console.log(failed ? `${failed} FAILED` : `ALL PASSED (${results.length})`);
+  process.exit(failed ? 1 : 0);
+})();

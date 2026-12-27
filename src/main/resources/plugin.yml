@@ -1,0 +1,34 @@
+name: FreshWorld
+version: '${version}'
+main: sh.aki.freshworld.FreshWorldPlugin
+api-version: '1.21.1'
+description: Deletes and remakes resource worlds on a schedule and lets players in when they are ready.
+authors: [AxAce67]
+website: https://github.com/AxAce67/FreshWorld
+softdepend: [Chunky, ChunkyBorder]
+
+commands:
+  freshworld:
+    description: The resource worlds and their resets
+    usage: /freshworld [help]
+    aliases: [fw]
+    permission: freshworld.admin
+  resource:
+    description: Go to the resource world, and back
+    usage: /resource [name]
+    aliases: [shigen]
+    permission: freshworld.use
+
+permissions:
+  freshworld.use:
+    description: Go to the resource world with /resource.
+    default: true
+  freshworld.bypass:
+    description: Go in while the worlds are not ready, without waiting.
+    default: op
+  freshworld.admin:
+    description: Reset the worlds and change the settings.
+    default: op
+    children:
+      freshworld.use: true
+      freshworld.bypass: true

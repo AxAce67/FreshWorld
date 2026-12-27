@@ -1,0 +1,139 @@
+<div align="center">
+
+# FreshWorld
+
+Makes resource worlds new at set times and lets players in when they are ready (Minecraft plugin, Paper / Purpur)
+
+![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1%E2%80%9326.3-62B47A) ![server](https://img.shields.io/badge/server-Paper%20%7C%20Purpur-1E88E5) ![Java](https://img.shields.io/badge/Java-21%2B-E76F00)
+
+**English** | [日本語](README.ja.md)
+
+</div>
+
+Makes resource worlds (overworld, Nether and End), and deletes and makes them again with new terrain at the times you set. The server does not restart. It works for resource worlds inside a survival server and for a server that is only for resources.
+
+## Features
+
+- Reset every week, every few days, every few hours or every month. Leave out the next reset, or reset right now
+- Players are warned in the chat before a reset. When the time comes, those inside go back to where they came from, and then the worlds are deleted
+- Nobody gets in until all of the terrain is generated. [Chunky](https://modrinth.com/plugin/chunky) does it if it is there, otherwise the server itself
+- A border at the edge of each world, from [ChunkyBorder](https://modrinth.com/plugin/chunkyborder) if it is there
+- Discord hears of the warnings, the start of a reset, how far the generation is, and the opening
+- Run commands of your own before a reset, when the worlds are there, and when they open
+- Game rules, the difficulty and Paper's settings per world are carried over to the next world
+- If the server crashes in the middle, it goes on from there at the next start
+
+## Getting started
+
+1. Put the jar in `plugins/` and start the server. Nothing is made yet.
+2. Set the size and the times in `plugins/FreshWorld/config.yml`, then run `/freshworld reload`.
+3. Run `/freshworld create resource` to make the worlds. They open when they are generated, and `/resource` takes players there.
+
+How long generating takes depends on the size and the server. By default the overworld goes 2000 blocks from the middle, and the Nether and the End 1000. Start small to try it out.
+
+### On a server that is only for resources
+
+With `entry.mode: join`, everyone who joins goes straight to the resource world. `while-preparing` says what happens while it is being made:
+
+- `wait`: players wait in the main world. A bar at the top shows how far it is, and they are moved when it is done
+- `kick`: nobody can join. They see why, and how far it is
+
+The world the server made at first (`world`) stays as the place to wait. It is never reset.
+
+## Commands and permissions
+
+| Command | Permission | |
+|---|---|---|
+| `/resource [name]` | `freshworld.use` | Go to the resource world. Inside it: go back to where you were |
+| `/freshworld` | `freshworld.admin` | The worlds and their next reset |
+| `/freshworld create <name>` | `freshworld.admin` | Make the worlds for the first time |
+| `/freshworld reset <name>` | `freshworld.admin` | Delete them and make new ones now (asks first) |
+| `/freshworld skip <name>` | `freshworld.admin` | Leave out the next reset |
+| `/freshworld open <name>` | `freshworld.admin` | Let players in before everything is generated |
+| `/freshworld discord` | `freshworld.admin` | Send a test message to Discord |
+| `/freshworld reload` | `freshworld.admin` | Reload config and messages |
+
+Everyone has `freshworld.use`, operators have the others. With `freshworld.bypass` (operators) you get in while the worlds are not ready, and without a wait.
+
+## Configuration
+
+These are in `plugins/FreshWorld/config.yml`, with comments.
+
+| Option | Default | |
+|---|---|---|
+| `language` | `auto` | Language of the messages. `auto` is each player's game language |
+| `update-check` | `true` | Tell admins and the console when a new version is out |
+| `time-zone` | none | For the times, such as `Asia/Tokyo`. Empty: the server's own |
+| `worlds.<name>.name` | none | The name players read |
+| `worlds.<name>.schedule` | `every monday 04:00` | When to reset (see below) |
+| `worlds.<name>.dimensions` | all three | Which of `normal`, `nether` and `the_end` to make |
+| `worlds.<name>.radius` | `2000` | Blocks from the middle to the edge. `nether-radius` for the Nether, `end-radius` for the End |
+| `worlds.<name>.pregenerate` | `true` | Generate all of the terrain before opening |
+| `worlds.<name>.border` | `true` | Put a border at the edge |
+| `worlds.<name>.seeds` | none | Seeds to use in turn. Empty: another one every time |
+| `entry.mode` | `command` | Players go with `/resource` (`command`), or everyone who joins goes there (`join`) |
+| `entry.while-preparing` | `wait` | With `join`, while the worlds are made: let players wait (`wait`) or not join (`kick`) |
+| `entry.place` | `random` | Where players arrive: anywhere inside (`random`) or always the same place (`spawn`) |
+| `entry.wait` | `3` | Seconds until `/resource` moves you |
+| `pregenerate-with`, `border-with` | `auto` | What to use: `chunky`, `server` or `auto` |
+| `warnings` | `[1d, 1h, 10m, 1m]` | How long before a reset players are warned |
+| `discord.webhook` | none | URL of a Discord webhook. Anyone who has it can post, so keep it to yourself |
+| `discord.language` | `en` | Language on Discord, `en` or `ja` |
+| `discord.mention` | none | Whom to mention for warnings and the opening, such as `@everyone` or `<@&role id>` |
+| `discord.progress` | `true` | Show how far the generation is by editing the message |
+| `commands.closing` | none | Commands to run when a reset begins |
+| `commands.created` | none | Commands to run when the worlds are there, before they are generated |
+| `commands.ready` | none | Commands to run when the worlds open |
+
+### Schedules
+
+| Written as | Meaning |
+|---|---|
+| `every monday 04:00` | Mondays at 4 |
+| `every 30 days 04:00` | Every 30 days at 4. Also `every 2 weeks 04:00` |
+| `every 12 hours` | Every 12 hours |
+| `monthly 1 04:00` | On the first of each month at 4 |
+| `never` | Not by itself |
+
+If the time comes while the server is off, the reset happens at the next start.
+
+### In your commands
+
+`{world}`, `{nether}` and `{end}` become the names of the worlds, `{set}` the name in the config, `{season}` how many times it has been made, and `{seed}` the seed.
+
+```yaml
+commands:
+  ready:
+    - "say {world} is open"
+```
+
+To change messages, create `plugins/FreshWorld/lang/messages_en.properties` with only the ones you want to change.
+
+## How other worlds are kept safe
+
+- Only folders that FreshWorld made are deleted. It puts a file `freshworld.txt` in them as a mark. If there is already a world with the same name, it does nothing and says so.
+- Nothing is made until you run `/freshworld create`.
+- A reset deletes everything placed in that world, including what is in chests, and it cannot be undone. Inventories and ender chests stay.
+
+Every change to the code is tried on real servers with a bot: making and resetting worlds, portals, crashes in the middle and more.
+
+## Requirements
+
+- Paper 1.21.1 to 26.3, or a fork such as Purpur. Not Spigot or Folia
+- Java 21 or later
+- Messages in English and Japanese, following each player's game language
+- Asks [CraftShelf](https://shelf.aki.sh) twice a day whether there is a new version. It sends only the versions of this plugin and of Minecraft. To turn it off, set `update-check: false` in `config.yml`
+
+## Building
+
+```bash
+./gradlew build                     # jar in build/libs, runs the unit tests
+./gradlew runServer                 # a test server
+scripts/e2e-test.sh 1.21.1 1.21.11  # tests on real servers with a bot (needs Node.js)
+```
+
+Set `CHUNKY_JAR=/path/to/Chunky.jar` and `CHUNKYBORDER_JAR` to test with those plugins too.
+
+## License
+
+[MIT](LICENSE)
