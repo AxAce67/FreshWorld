@@ -1,31 +1,35 @@
-Makes resource worlds (overworld, Nether and End), and deletes and makes them again with new terrain at the times you set. The server does not restart. It works for resource worlds inside a survival server and for a server that is only for resources.
+Give players a separate world to mine and gather materials in. On the schedule you set, FreshWorld deletes that resource world and generates fresh terrain without restarting the server.
 
-## How a reset goes
+## Before and after a reset
 
-### A new world
+### Visit a resource world
 
 ![A new resource world](../images/world.webp)
 
-When the time comes, the old world is deleted and one with new terrain is made. Players inside go back to where they came from first.
+With the default settings, run `/resource` to go mining and run it again to return to where you left. Take anything you want to keep back home. Chests and buildings in the resource world disappear at the next reset.
 
-### Waiting until it is ready
+### Where players wait during a reset
 
-![Waiting in the main world](../images/wait.webp)
+![Generation progress, new terrain and the next reset](../images/trip-en.gif)
 
-Nobody gets in until all of the terrain is generated. On a server that is only for resources, a bar at the top shows how far it is, and players are moved when it is done.
+Players return to their original location before the old world is deleted. On a dedicated resource server, a progress bar shows how much terrain is ready. Players enter automatically when generation finishes.
 
-### Seeing where it is
+### From a forest to the badlands
 
-![One world is open, the other is being generated](../images/status.webp)
+![Returning to the village during generation and entering the new badlands](../images/reset.gif)
 
-`/freshworld` shows whether a world is open or being generated, and when the next reset is.
+Resetting the test world sends the player back from the forest to the village. Check progress with `/freshworld`, then use `/resource` once it opens to see the new badlands. The recording skips most of the wait.
+
+### An event overlaps a reset
+
+For a world named `resource`, an admin can run `/freshworld skip resource` to skip just the next reset. Check the revised schedule with `/freshworld`.
 
 ## Features
 
 ### New worlds at set times
 
 - Reset every week, every few days, every few hours or every month
-- Leave out the next reset, or reset right now
+- Skip the next scheduled reset or start one immediately
 - Game rules, the difficulty and Paper's settings per world are carried over to the next world
 - If the server crashes in the middle, it goes on from there at the next start
 
@@ -39,7 +43,7 @@ Nobody gets in until all of the terrain is generated. On a server that is only f
 
 - [Chunky](https://modrinth.com/plugin/chunky) generates the terrain if it is there, otherwise the server itself
 - The next worlds can be made in the background before a reset. When the time comes they are swapped in, so that the wait is short (off by default)
-- Without enough space on the disk, the worlds of now stay and the admins are told
+- If disk space runs low, FreshWorld keeps the existing worlds and alerts admins
 - A border at the edge of each world, from [ChunkyBorder](https://modrinth.com/plugin/chunkyborder) if it is there
 
 ### Messages and commands

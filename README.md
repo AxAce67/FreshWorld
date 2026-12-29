@@ -15,13 +15,13 @@ Makes resource worlds new at set times and lets players in when they are ready (
 
 Download: [CraftShelf](https://shelf.aki.sh/en/p/freshworld) · [GitHub Releases](https://github.com/AxAce67/FreshWorld/releases)
 
-Makes resource worlds (overworld, Nether and End), and deletes and makes them again with new terrain at the times you set. The server does not restart. It works for resource worlds inside a survival server and for a server that is only for resources.
+Give players a separate world to mine and gather materials in. On the schedule you set, FreshWorld deletes that resource world and generates fresh terrain without restarting the server.
 
 <img src=".github/images/world.jpg" width="100%" alt="A new resource world">
 
 ## Features
 
-- Reset every week, every few days, every few hours or every month. Leave out the next reset, or reset right now
+- Reset every week, every few days, every few hours or every month. Skip the next scheduled reset or start one immediately
 - Players are warned in the chat before a reset. When the time comes, those inside go back to where they came from, and then the worlds are deleted
 - Nobody gets in until all of the terrain is generated. [Chunky](https://modrinth.com/plugin/chunky) does it if it is there, otherwise the server itself
 - The next worlds can be made in the background before a reset. When the time comes they are swapped in, so that the wait is short (off by default)
@@ -37,7 +37,7 @@ Makes resource worlds (overworld, Nether and End), and deletes and makes them ag
 2. Set the size and the times in `plugins/FreshWorld/config.yml`, then run `/freshworld reload`.
 3. Run `/freshworld create resource` to make the worlds. They open when they are generated, and `/resource` takes players there.
 
-How long generating takes depends on the size and the server. By default the overworld goes 2000 blocks from the middle, and the Nether and the End 1000. On one Mac with nobody playing and without Chunky, that took about 31 minutes and 900 MB. Start small to try it out.
+How long generating takes depends on the size and the server. Start small to try it out.
 
 ### On a server that is only for resources
 
@@ -49,6 +49,29 @@ With `entry.mode: join`, everyone who joins goes straight to the resource world.
 <img src=".github/images/en/wait.jpg" width="100%" alt="Waiting in the main world, with a bar for how far it is">
 
 The world the server made at first (`world`) stays as the place to wait. It is never reset.
+
+### Skip one reset
+
+If an event will run past the next reset of `resource`, an admin can run `/freshworld skip resource`. Check the next scheduled reset with `/freshworld`.
+
+### Before a mining trip
+
+Run `/freshworld` to check the destination and its next reset. In command mode, run `/resource` to leave and repeat it to return to your starting point. Store anything you want to keep in a chest back home before the reset.
+
+![Generation progress, new terrain and the next reset](docs/images/trip-en.gif)
+
+### From a forest to the badlands
+
+When the reset starts, the player leaves the forest and returns to the village. An admin checks progress with `/freshworld`. Once the world opens, `/resource` takes the player into the badlands.
+
+We manually reset a disposable world called `resource` and shortened the wait in the recording. A reset deletes the old terrain and builds. Use `/freshworld` on its own to check the schedule.
+
+<details>
+<summary>Watch · From a forest to the badlands</summary>
+
+![Returning to the village during generation and entering the new badlands](docs/images/reset.gif)
+
+</details>
 
 ## Commands and permissions
 
@@ -68,6 +91,8 @@ The world the server made at first (`world`) stays as the place to wait. It is n
 Everyone has `freshworld.use`, operators have the others. With `freshworld.bypass` (operators) you get in while the worlds are not ready, and without a wait.
 
 ## Configuration
+
+The default radius is 2,000 blocks in the overworld and 1,000 in the Nether and the End. In one test on a Mac with no players online and no Chunky, generation took about 31 minutes and used about 900 MB.
 
 These are in `plugins/FreshWorld/config.yml`, with comments.
 
