@@ -23,7 +23,7 @@ body:
     attributes:
       label: "FreshWorld のバージョン"
       description: "`/version FreshWorld` で出ます。"
-      placeholder: "0.1.0"
+      placeholder: "0.2.1"
     validations:
       required: true
   - type: input

@@ -89,14 +89,15 @@ public final class FreshWorldCommand implements TabExecutor {
                 if (plugin.resets().skip(r)) {
                     m.send(s, state.next == 0 ? "skip.none" : "skip.done", name, plugin.date(before), plugin.date(state.next));
                 } else {
-                    m.send(s, "skip.none", name);
+                    if (before != 0) m.send(s, "state.failed");
+                    else m.send(s, "skip.none", name);
                 }
             }
             default -> {
                 if (state.phase != Phase.GENERATING) {
                     m.send(s, state.phase == Phase.OPEN ? "open.already" : "open.not-yet", name);
                 } else {
-                    plugin.resets().open(r);
+                    if (!plugin.resets().open(r)) m.send(s, "state.failed");
                 }
             }
         }

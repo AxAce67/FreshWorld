@@ -12,8 +12,7 @@ import java.util.List;
 public final class Running {
     WorldSet set;
     final SetState state;
-    /** The last warning given, in seconds before the reset. */
-    long warned = Long.MAX_VALUE;
+    final ResetWarnings warnings = new ResetWarnings();
     /** Something runs that calls back when it is done. */
     boolean busy;
     int failures;

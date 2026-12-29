@@ -81,4 +81,29 @@ class SetStateTest {
             assertThrows(IOException.class, () -> SetState.load("a", f), text);
         }
     }
+
+    @Test
+    void failedWriteDoesNotPublishTransitionsOrSkip() throws IOException {
+        Path f = dir.resolve("state.yml");
+        SetState s = new SetState("resource");
+        s.phase = SetState.Phase.OPEN;
+        s.next = 123;
+        s.save(f);
+        Path blocker = Files.createDirectory(dir.resolve("state.yml.tmp"));
+        for (var phase : SetState.Phase.values()) {
+            assertThrows(IOException.class, () -> s.commit(f, draft -> {
+                draft.next = 456;
+                draft.phase = phase;
+                draft.season++;
+            }));
+            assertEquals(SetState.Phase.OPEN, s.phase);
+            assertEquals(0, s.season);
+            assertEquals(123, s.next);
+            assertEquals(123, SetState.load(s.id, f).next);
+        }
+        Files.delete(blocker);
+        s.commit(f, draft -> draft.phase = SetState.Phase.CLEARING);
+        assertEquals(SetState.Phase.CLEARING, SetState.load(s.id, f).phase);
+        assertEquals(SetState.Phase.CLEARING, s.phase);
+    }
 }

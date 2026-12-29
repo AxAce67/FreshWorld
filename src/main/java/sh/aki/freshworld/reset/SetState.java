@@ -118,4 +118,29 @@ public final class SetState {
         Files.writeString(tmp, y.saveToString());
         Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
     }
+
+    /** Phase changes only replace batch references. Running generators keep the original batch objects. */
+    void commit(Path file, java.util.function.Consumer<SetState> change) throws IOException {
+        SetState draft = new SetState(id);
+        draft.copyFrom(this);
+        change.accept(draft);
+        draft.save(file);
+        copyFrom(draft);
+    }
+
+    private void copyFrom(SetState source) {
+        key = source.key;
+        phase = source.phase;
+        season = source.season;
+        next = source.next;
+        schedule = source.schedule;
+        now = source.now;
+        ahead = source.ahead;
+        aheadReady = source.aheadReady;
+        chunkyBorder = source.chunkyBorder;
+        message = source.message;
+        messageKey = source.messageKey;
+        rules.clear();
+        rules.putAll(source.rules);
+    }
 }

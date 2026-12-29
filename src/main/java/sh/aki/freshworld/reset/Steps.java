@@ -27,16 +27,21 @@ final class Steps {
     private final FreshWorldPlugin plugin;
     private final Path worldSettings;
     private final Ahead ahead;
-    private final Consumer<Running> save;
+    @FunctionalInterface
+    interface Commit {
+        boolean apply(Running r, Consumer<SetState> change);
+    }
+
+    private final Commit commit;
     private final Consumer<Running> open;
     private final BiConsumer<Running, Exception> failed;
 
-    Steps(FreshWorldPlugin plugin, Path worldSettings, Ahead ahead, Consumer<Running> save, Consumer<Running> open,
+    Steps(FreshWorldPlugin plugin, Path worldSettings, Ahead ahead, Commit commit, Consumer<Running> open,
           BiConsumer<Running, Exception> failed) {
         this.plugin = plugin;
         this.worldSettings = worldSettings;
         this.ahead = ahead;
-        this.save = save;
+        this.commit = commit;
         this.open = open;
         this.failed = failed;
     }
@@ -93,9 +98,7 @@ final class Steps {
         }
         SetState s = r.state;
         if (s.ahead != null) {
-            s.phase = Phase.SWAPPING;
-            r.failures = 0;
-            save.accept(r);
+            if (commit.apply(r, draft -> draft.phase = Phase.SWAPPING)) r.failures = 0;
         } else {
             made(r, new Batch(s.id, seed(r), r.set.radius()));
         }
@@ -109,10 +112,11 @@ final class Steps {
             Path to = Worlds.folder(d.worldName(s.id));
             if (!WorldFiles.marked(from, s.key) && !WorldFiles.marked(to, s.key)) {
                 plugin.getLogger().warning("The world made ahead is gone, making all of them now: " + from);
-                s.ahead = null;
-                s.aheadReady = false;
-                s.phase = Phase.CLEARING;
-                save.accept(r);
+                commit.apply(r, draft -> {
+                    draft.ahead = null;
+                    draft.aheadReady = false;
+                    draft.phase = Phase.CLEARING;
+                });
                 return;
             }
             WorldFiles.rename(from, to, s.key);
@@ -122,15 +126,14 @@ final class Steps {
 
     /** From here on the worlds of now are these, in folders that are there or not. */
     private void made(Running r, Batch worlds) {
-        SetState s = r.state;
-        s.now = worlds;
-        s.ahead = null;
-        s.aheadReady = false;
-        s.season++;
-        s.chunkyBorder = false;
-        s.phase = Phase.CREATING;
-        r.failures = 0;
-        save.accept(r);
+        if (commit.apply(r, draft -> {
+            draft.now = worlds;
+            draft.ahead = null;
+            draft.aheadReady = false;
+            draft.season++;
+            draft.chunkyBorder = false;
+            draft.phase = Phase.CREATING;
+        })) r.failures = 0;
     }
 
     /** For the next worlds of the set. */
@@ -150,14 +153,14 @@ final class Steps {
             if (Worlds.taken(name, s.key)) {
                 throw new IOException("there is already another world " + name);
             }
+            With with = plugin.settings().borderWith();
+            if (r.set.border() && Borders.byChunky(with) && !s.chunkyBorder
+                    && !commit.apply(r, draft -> draft.chunkyBorder = true)) return;
             Worlds.restoreSettings(Worlds.folder(name), name, worldSettings, s.key);
             World w = Worlds.open(name, d, s.now.seed, s.key);
             Map<String, String> rules = s.rules.get(d);
             Worlds.applyRules(w, rules != null ? rules : Worlds.rules(Bukkit.getWorlds().getFirst()));
             if (r.set.border()) {
-                With with = plugin.settings().borderWith();
-                s.chunkyBorder |= Borders.byChunky(with);
-                save.accept(r);
                 Borders.set(w, s.now.radius.get(d), with);
             }
             return;
@@ -170,13 +173,9 @@ final class Steps {
                 return;
             }
             at.getWorld().setSpawnLocation(at);
+            if (!commit.apply(r, draft -> draft.phase = Phase.GENERATING)) return;
             StepCommands.run(plugin, r.state, plugin.settings().commands().created());
-            if (r.set.pregenerate()) {
-                s.phase = Phase.GENERATING;
-                save.accept(r);
-            } else {
-                open.accept(r);
-            }
+            if (!r.set.pregenerate()) open.accept(r);
         });
     }
 }

@@ -45,7 +45,7 @@ public final class Resets {
         Path worldSettings = dir.resolve("world-settings");
         this.generation = new Generation(plugin, this::save);
         this.ahead = new Ahead(plugin, worldSettings, generation, this::save);
-        this.steps = new Steps(plugin, worldSettings, ahead, this::save, this::open, this::failed);
+        this.steps = new Steps(plugin, worldSettings, ahead, this::commit, this::open, this::failed);
     }
 
     public Collection<Running> all() {
@@ -97,8 +97,8 @@ public final class Resets {
                 }
             }
             if (r.state.phase != Phase.NEW && !r.state.schedule.equals(s.scheduleText())) {
-                plan(r, Instant.now());
-                save(r);
+                Running current = r;
+                commit(r, draft -> plan(current, draft, Instant.now()));
             }
         }
     }
@@ -171,30 +171,13 @@ public final class Resets {
             }
             return;
         }
-        long due = Long.MAX_VALUE;
-        for (long w : plugin.settings().warnings()) {
-            if (left <= w * 1000) {
-                due = w;
-            }
-        }
-        if (due < r.warned) {
-            boolean first = r.warned == Long.MAX_VALUE;
-            r.warned = due;
-            // Checked once a second, so it is always a moment late: still say "1 hour" and not "59 minutes 59 seconds".
-            // After a restart or a new plan the time of a warning may be long over.
-            boolean onTime = due * 1000 - left < 5000;
-            if (!first || onTime) {
-                plugin.announcer().warning(r, onTime ? due : Math.round(left / 1000.0));
-            }
-        } else if (r.warned == Long.MAX_VALUE) {
-            r.warned = Long.MAX_VALUE - 1;
-        }
+        r.warnings.poll(left, plugin.settings().warnings())
+                .ifPresent(seconds -> plugin.announcer().warning(r, seconds));
     }
 
-    private void plan(Running r, Instant from) {
-        r.state.schedule = r.set.scheduleText();
-        r.state.next = r.set.schedule().next(from, plugin.settings().zone()).map(Instant::toEpochMilli).orElse(0L);
-        r.warned = Long.MAX_VALUE;
+    private void plan(Running r, SetState draft, Instant from) {
+        draft.schedule = r.set.scheduleText();
+        draft.next = r.set.schedule().next(from, plugin.settings().zone()).map(Instant::toEpochMilli).orElse(0L);
     }
 
     /** Starts a reset, or makes the worlds for the first time. @return why not, as a message key, or null */
@@ -220,25 +203,25 @@ public final class Resets {
             plugin.getLogger().severe("The reset of " + r.state.id + " does not begin: " + r.problem + ". Nothing was deleted.");
             return "reset.no-space";
         }
-        generation.stop(r, true);
-        if (!swap) {
-            r.state.ahead = null;
-            r.state.aheadReady = false;
-        }
         boolean first = r.state.phase == Phase.NEW;
-        for (Dim d : r.state.now.dims()) {
-            World w = r.world(d);
-            if (w != null) {
-                r.state.rules.put(d, Worlds.rules(w));
+        r.state.commit(file(r.state.id), draft -> {
+            if (!swap) {
+                draft.ahead = null;
+                draft.aheadReady = false;
             }
-        }
-        plan(r, Instant.now());
-        r.state.phase = Phase.CLEARING;
+            for (Dim d : draft.now.dims()) {
+                World w = r.world(d);
+                if (w != null) draft.rules.put(d, Worlds.rules(w));
+            }
+            plan(r, draft, Instant.now());
+            draft.phase = Phase.CLEARING;
+        });
+        r.warnings.reset();
+        generation.stop(r, true);
         r.failures = 0;
         r.retryAt = 0;
         r.problem = null;
         r.told = null;
-        r.state.save(file(r.state.id));
         plugin.announcer().closing(r, first);
         StepCommands.run(plugin, r.state, plugin.settings().commands().closing());
         return null;
@@ -253,21 +236,21 @@ public final class Resets {
     }
 
     private void generate(Running r) throws IOException {
-        if (generation.idle() && !generation.next(r, r.state.now)) {
+        if (!r.set.pregenerate() || generation.idle() && !generation.next(r, r.state.now)) {
             open(r);
         }
     }
 
     /** Lets players in, also when not everything is generated yet. */
-    public void open(Running r) {
+    public boolean open(Running r) {
+        if (!commit(r, draft -> draft.phase = Phase.OPEN)) return false;
         generation.stop(r, true);
-        r.state.phase = Phase.OPEN;
         r.failures = 0;
         r.problem = null;
-        save(r);
         StepCommands.run(plugin, r.state, plugin.settings().commands().ready());
         plugin.announcer().ready(r);
         plugin.gate().opened(r);
+        return true;
     }
 
     /** Leaves out the next reset. False when none is planned. */
@@ -275,9 +258,20 @@ public final class Resets {
         if (r.state.next == 0) {
             return false;
         }
-        plan(r, Instant.ofEpochMilli(r.state.next));
-        save(r);
-        return true;
+        return commit(r, draft -> plan(r, draft, Instant.ofEpochMilli(r.state.next)));
+    }
+
+    private boolean commit(Running r, java.util.function.Consumer<SetState> change) {
+        try {
+            long before = r.state.next;
+            r.state.commit(file(r.state.id), change);
+            if (r.state.next != before) r.warnings.reset();
+            return true;
+        } catch (IOException e) {
+            plugin.getLogger().severe("Could not commit " + r.state.id + ": " + e);
+            failed(r, e);
+            return false;
+        }
     }
 
     private void failed(Running r, Exception e) {

@@ -3,6 +3,13 @@
 All notable changes to this project are documented here. Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## 0.2.1 - 2026-12-30
+
+### Fixed
+
+- A scheduled reset could start even when the server failed to save its progress
+- Skipping a reset or opening a world could appear to work even when the change would be lost on restart
+
 ## 0.2.0 - 2026-12-27
 
 ### Added
