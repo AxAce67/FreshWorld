@@ -69,7 +69,7 @@ We manually reset a disposable world called `resource` and shortened the wait in
 <details>
 <summary>Watch · From a forest to the badlands</summary>
 
-![Returning to the village during generation and entering the new badlands](docs/images/reset.gif)
+![Returning to the village during generation and entering the new badlands](docs/images/reset-en.gif)
 
 </details>
 

@@ -16,7 +16,7 @@ Players return to their original location before the old world is deleted. On a 
 
 ### From a forest to the badlands
 
-![Returning to the village during generation and entering the new badlands](../images/reset.gif)
+![Returning to the village during generation and entering the new badlands](../images/reset-en.gif)
 
 Resetting the test world sends the player back from the forest to the village. Check progress with `/freshworld`, then use `/resource` once it opens to see the new badlands. The recording skips most of the wait.
 

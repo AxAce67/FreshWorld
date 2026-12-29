@@ -69,7 +69,7 @@
 <details>
 <summary>実演を見る　森だった資源ワールドが荒野に変わるまで</summary>
 
-![森から拠点の村へ戻り、生成が終わってから新しい地形に入る](docs/images/reset.gif)
+![森から拠点の村へ戻り、生成が終わってから新しい地形に入る](docs/images/reset-ja.gif)
 
 </details>
 
