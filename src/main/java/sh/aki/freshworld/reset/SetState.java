@@ -39,6 +39,7 @@ public final class SetState {
     public long next;
     /** The schedule {@link #next} came from. */
     public String schedule = "";
+    public String zone = "";
     /** The worlds players know. Without any before they are made for the first time. */
     public Batch now;
     /** The next worlds, made while players are still in the ones of now, or null. */
@@ -74,6 +75,7 @@ public final class SetState {
         }
         s.season = y.getInt("season");
         s.next = y.getLong("next");
+        s.zone = y.getString("schedule-zone", "");
         s.schedule = y.getString("schedule", "");
         s.now = Batch.read(id, y);
         ConfigurationSection next = y.getConfigurationSection("ahead");
@@ -103,6 +105,7 @@ public final class SetState {
         y.set("season", season);
         y.set("next", next);
         y.set("schedule", schedule);
+        y.set("schedule-zone", zone);
         now.write(y);
         if (ahead != null) {
             ConfigurationSection next = y.createSection("ahead");
@@ -134,6 +137,7 @@ public final class SetState {
         season = source.season;
         next = source.next;
         schedule = source.schedule;
+        zone = source.zone;
         now = source.now;
         ahead = source.ahead;
         aheadReady = source.aheadReady;

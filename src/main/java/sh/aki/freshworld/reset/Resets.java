@@ -96,10 +96,7 @@ public final class Resets {
                     load(r);
                 }
             }
-            if (r.state.phase != Phase.NEW && !r.state.schedule.equals(s.scheduleText())) {
-                Running current = r;
-                commit(r, draft -> plan(current, draft, Instant.now()));
-            }
+            if (r.state.phase != Phase.NEW) syncPlan(r);
         }
     }
 
@@ -159,7 +156,25 @@ public final class Resets {
         }
     }
 
+    private boolean syncPlan(Running r) {
+        String zone = plugin.settings().zone().getId();
+        if (!r.state.schedule.equals(r.set.scheduleText())) {
+            return commit(r, draft -> plan(r, draft, Instant.now()));
+        }
+        if (zone.equals(r.state.zone)) return true;
+        long old = r.state.next;
+        // Old files lack a zone. Preserve the planned instant, including manual skips.
+        if (!commit(r, draft -> {
+            draft.next = r.set.schedule().inZone(old, draft.zone, plugin.settings().zone(), Instant.now());
+            draft.zone = zone;
+        })) return false;
+        if (old != r.state.next) plugin.getLogger().info(r.state.id + " reset moved from "
+                + Instant.ofEpochMilli(old) + " to " + Instant.ofEpochMilli(r.state.next) + " (" + zone + ")");
+        return true;
+    }
+
     private void waitForNext(Running r, long now) throws IOException {
+        if (!syncPlan(r)) return;
         if (r.state.next == 0) {
             return;
         }
@@ -177,6 +192,7 @@ public final class Resets {
 
     private void plan(Running r, SetState draft, Instant from) {
         draft.schedule = r.set.scheduleText();
+        draft.zone = plugin.settings().zone().getId();
         draft.next = r.set.schedule().next(from, plugin.settings().zone()).map(Instant::toEpochMilli).orElse(0L);
     }
 

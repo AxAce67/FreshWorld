@@ -123,6 +123,8 @@ These are in `plugins/FreshWorld/config.yml`, with comments.
 | `commands.created` | none | Commands to run when the worlds are there, before they are generated |
 | `commands.ready` | none | Commands to run when the worlds open |
 
+After upgrading, the first load preserves existing reset times and records the current time zone. Later zone changes keep the scheduled local date and time, including skipped weeks. Hourly intervals keep the same instant. Check the next reset after reloading.
+
 ### Schedules
 
 | Written as | Meaning |

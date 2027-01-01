@@ -57,4 +57,15 @@ class ScheduleTest {
     void refusesWhatItDoesNotKnow(String text) {
         assertThrows(IllegalArgumentException.class, () -> Schedule.parse(text));
     }
+
+    @org.junit.jupiter.api.Test
+    void zoneShiftKeepsSkippedWeekAndLegacyInstant() {
+        var s = Schedule.parse("every monday 04:00");
+        var tokyo = java.time.ZoneId.of("Asia/Tokyo");
+        var now = java.time.Instant.parse("2027-01-01T00:00:00Z");
+        long old = java.time.Instant.parse("2027-01-11T04:00:00Z").toEpochMilli();
+        org.junit.jupiter.api.Assertions.assertEquals(old, s.inZone(old, "", tokyo, now));
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.Instant.parse("2027-01-10T19:00:00Z").toEpochMilli(),
+                s.inZone(old, "UTC", tokyo, now));
+    }
 }

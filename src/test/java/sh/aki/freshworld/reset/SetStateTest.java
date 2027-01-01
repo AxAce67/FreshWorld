@@ -29,6 +29,7 @@ class SetStateTest {
         s.ahead.chunks = 5;
         s.aheadReady = true;
         s.next = 1_800_000_000_123L;
+        s.zone = "Asia/Tokyo";
         s.schedule = "every monday 04:00";
         s.now.generated.add(Dim.NORMAL);
         s.chunkyBorder = true;
@@ -47,6 +48,7 @@ class SetStateTest {
         assertTrue(b.aheadReady);
         assertEquals(s.next, b.next);
         assertEquals(s.schedule, b.schedule);
+        assertEquals(s.zone, b.zone);
         assertEquals(s.chunkyBorder, b.chunkyBorder);
         assertEquals(s.message, b.message);
         assertEquals(s.messageKey, b.messageKey);

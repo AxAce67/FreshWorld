@@ -22,6 +22,15 @@ public sealed interface Schedule {
     /** The first time after {@code from}, or empty for never. */
     Optional<Instant> next(Instant from, ZoneId zone);
 
+    /** Preserve the planned calendar date, even for skipped occurrences. */
+    default long inZone(long nextMillis, String previous, ZoneId zone, Instant now) {
+        if (nextMillis == 0 || previous.isEmpty() || this instanceof Hours || this instanceof Never) return nextMillis;
+        LocalDate date = Instant.ofEpochMilli(nextMillis).atZone(ZoneId.of(previous)).toLocalDate();
+        LocalTime clock = this instanceof Weekly w ? w.time() : this instanceof Days d ? d.time() : ((Monthly) this).time();
+        Instant shifted = date.atTime(clock).atZone(zone).toInstant();
+        return (shifted.isAfter(now) ? shifted : next(now, zone).orElseThrow()).toEpochMilli();
+    }
+
     record Never() implements Schedule {
         @Override
         public Optional<Instant> next(Instant from, ZoneId zone) {
